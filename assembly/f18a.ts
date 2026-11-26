@@ -76,7 +76,9 @@ export function drawScanline(
     charPatternTable: i32,
     tilePlaneOffset: i32,
     patternTableMask: i32,
+    patternTableMask2: i32,
     colorTableMask: i32,
+    colorTableMask2: i32,
     fgColor: i32,
     statusRegister: u8,
     duplicateScanline: bool
@@ -267,8 +269,8 @@ export function drawScanline(
                         ecmPositionAttributes,
                         charPatternTable,
                         tilePlaneOffset,
-                        patternTableMask,
-                        colorTableMask,
+                        patternTableMask2,
+                        colorTableMask2,
                         drawWidth,
                         fgColor,
                         bgColor

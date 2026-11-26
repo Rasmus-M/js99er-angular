@@ -140,7 +140,9 @@ export class F18A implements VDP {
     private spriteAttributeTable: number;
     private spritePatternTable: number;
     private colorTableMask: number;
+    private colorTableMask2: number;
     private patternTableMask: number;
+    private patternTableMask2: number;
     private fgColor: number;
     private bgColor: number;
     private spriteSize: number;
@@ -284,7 +286,9 @@ export class F18A implements VDP {
         this.spriteAttributeTable = 0;
         this.spritePatternTable = 0;
         this.colorTableMask = 0x3FFF;
+        this.colorTableMask2 = 0x3FFF;
         this.patternTableMask = 0x3FFF;
+        this.patternTableMask2 = 0x3FFF;
         this.fgColor = 0;
         this.bgColor = 7;
         this.spriteSize = 0;
@@ -518,7 +522,9 @@ export class F18A implements VDP {
             this.charPatternTable,
             this.tilePlaneOffset,
             this.patternTableMask,
+            this.patternTableMask2,
             this.colorTableMask,
+            this.colorTableMask2,
             this.fgColor,
             this.statusRegister,
             this.screenMode === F18A.MODE_TEXT_80 && !this.halfHeightCharactersEnabled
@@ -634,7 +640,12 @@ export class F18A implements VDP {
                 break;
             // Color Table 2 Base Address, 64-byte boundaries
             case 11:
-                this.colorTable2 = this.registers[11] << 6;
+                if (this.screenMode === F18A.MODE_BITMAP) {
+                    this.colorTable2 = (this.registers[11] & 0x80) << 6;
+                } else {
+                    this.colorTable2 = this.registers[11] << 6;
+                }
+                this.updateTableMasks();
                 break;
             // Status register select / counter control
             case 15:
@@ -932,7 +943,9 @@ export class F18A implements VDP {
     updateTableMasks() {
         if (this.screenMode === F18A.MODE_BITMAP) {
             this.colorTableMask = ((this.registers[3] & 0x7F) << 6) | 0x3F;
+            this.colorTableMask2 = ((this.registers[11] & 0x7F) << 6) | 0x3F;
             this.patternTableMask  = ((this.registers[4] & 0x03) << 11) | (this.colorTableMask & 0x7FF);
+            this.patternTableMask2 = ((this.registers[4] & 0x03) << 11) | (this.colorTableMask2 & 0x7FF);
             // this.log.info("colorTableMask:" + this.colorTableMask);
             // this.log.info("patternTableMask:" + this.patternTableMask);
         } else {
@@ -1465,7 +1478,9 @@ export class F18A implements VDP {
             spriteAttributeTable: this.spriteAttributeTable,
             spritePatternTable: this.spritePatternTable,
             colorTableMask: this.colorTableMask,
+            colorTableMask2: this.colorTableMask2,
             patternTableMask: this.patternTableMask,
+            patternTableMask2: this.patternTableMask2,
             fgColor: this.fgColor,
             bgColor: this.bgColor,
             spriteSize: this.spriteSize,
@@ -1552,7 +1567,9 @@ export class F18A implements VDP {
         this.spriteAttributeTable = state.spriteAttributeTable;
         this.spritePatternTable = state.spritePatternTable;
         this.colorTableMask = state.colorTableMask;
+        this.colorTableMask2 = state.colorTableMask2 || 0xffff;
         this.patternTableMask = state.patternTableMask;
+        this.patternTableMask2 = state.patternTableMask2 || 0xffff;
         this.fgColor = state.fgColor;
         this.bgColor = state.bgColor;
         this.spriteSize = state.spriteSize;
