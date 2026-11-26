@@ -1,11 +1,11 @@
 {
   "name": "js99er",
-  "version": "8.7.3",
+  "version": "17.1.1",
   "license": "MIT",
   "scripts": {
     "ng": "ng",
     "serve": "ng serve --configuration development",
-    "build": "yarn asbuild:release && ng build --configuration production",
+    "build": "npm run asbuild:release && ng build --configuration production",
     "test": "ng test",
     "test:gigacart": "node tools/gigacart-test.cjs",
     "test:sidmaster": "node tools/sid-master-test.cjs",
