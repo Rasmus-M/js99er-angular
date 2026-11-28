@@ -3719,7 +3719,7 @@ export class V9938 implements VDP {
         const line_ymaj_loop = (vdpSet: (MXD: int, DX: int, DY: int, CL: int, LO: int) => void, MX: int) => {
             while ((cnt -= delta) > 0) {
                 vdpSet(MXD, DX, DY, CL, LO);
-                DX += TX;
+                DY += TY;
                 if ((ASX -= NY) < 0) {
                     ASX += NX;
                     DX += TX;
