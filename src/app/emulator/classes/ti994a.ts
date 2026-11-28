@@ -393,6 +393,8 @@ export class TI994A implements Console, Stateful {
                     this.activeCPU = cpu;
                 }
             }
+            // Speech runs in real (unscaled) emulated time, also while the CPU is suspended waiting for READY
+            this.speech.advance(TMS9900.CYCLES_PER_SCANLINE);
             this.cyclesSubject.next(TMS9900.CYCLES_PER_SCANLINE);
             cyclesToRun -= cyclesPerScanline;
             skipBreakpoint = false;

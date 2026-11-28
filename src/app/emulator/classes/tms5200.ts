@@ -2,7 +2,7 @@ import {Log} from '../../classes/log';
 import {Speech} from '../interfaces/speech';
 import {System} from './system';
 import {Util} from '../../classes/util';
-import {firstValueFrom, Observable, Subject} from "rxjs";
+import {Observable, Subject} from "rxjs";
 import {CPU} from "../interfaces/cpu";
 
 /**********************************************************************************************
@@ -289,6 +289,16 @@ export class TMS5200 implements Speech {
 
     static SAMPLE_RATE = 8000;
 
+    // Emulated clock that advance() is called with
+    static CPU_CLOCK = 3000000;
+
+    // Ring buffer of samples rendered in emulated time, drained by the audio callback
+    private static readonly RING_BUFFER_LENGTH = 4096;
+    // Maximum buffered audio (in samples, 100 ms) before old samples are dropped
+    private static readonly MAX_BUFFERED = TMS5200.SAMPLE_RATE / 10;
+    // Rate control: how far the rendering rate may deviate from real time
+    private static readonly MAX_RATE_ADJUST = 0.05;
+
     // Sample count reload for 5220c and cd2501ecd only; 5200 and 5220 always reload with 0;
     // keep in mind this is loaded on IP=0 PC=12 subcycle=1 so it immediately will increment after one sample,
     // effectively being 1,3,5,7 as in the comments above.
@@ -428,9 +438,16 @@ export class TMS5200 implements Speech {
     private m_current_energy: number;
     private m_ready_pin: boolean;
 
-    private parse_frame_attempts = 0;
-    private tmp_fifo_head: number;
-    private tmp_fifo_bits_taken: number;
+    // Command written while talking, executed when the current speech has finished (-1 = none)
+    private m_pending_command = -1;
+
+    private ringBuffer = new Int16Array(TMS5200.RING_BUFFER_LENGTH);
+    private ringStart = 0;
+    private ringEnd = 0;
+    private renderBuffer = new Int16Array(256);
+    private cycleRemainder = 0;
+    private rate = 1;
+    private rateIntegral = 0;
 
     private log: Log = Log.getLog();
 
@@ -502,8 +519,77 @@ export class TMS5200 implements Speech {
         return this.enabled ? this.status_read() : 0;
     }
 
+    /**
+     * Run the synthesizer for the given number of emulated CPU cycles (at CPU_CLOCK)
+     * and append the generated samples to the ring buffer. This keeps the consumption
+     * of speech data in step with the CPU, independently of the audio callback.
+     */
+    advance(cycles: number) {
+        // Keep fractional samples so the rate doesn't drift
+        const scaled = this.cycleRemainder + cycles * TMS5200.SAMPLE_RATE * this.rate;
+        let samples = Math.floor(scaled / TMS5200.CPU_CLOCK);
+        this.cycleRemainder = scaled - samples * TMS5200.CPU_CLOCK;
+        while (samples > 0) {
+            const chunk = Math.min(samples, this.renderBuffer.length);
+            this.process(this.renderBuffer, chunk);
+            for (let i = 0; i < chunk; i++) {
+                this.ringBuffer[this.ringEnd] = this.renderBuffer[i];
+                this.ringEnd = (this.ringEnd + 1) % TMS5200.RING_BUFFER_LENGTH;
+            }
+            samples -= chunk;
+            this.process_pending_command();
+        }
+        // Drop the oldest samples if the audio callback falls behind (or isn't running)
+        if (this.getBuffered() > TMS5200.MAX_BUFFERED) {
+            this.ringStart = (this.ringEnd - TMS5200.MAX_BUFFERED + TMS5200.RING_BUFFER_LENGTH) % TMS5200.RING_BUFFER_LENGTH;
+        }
+    }
+
+    /**
+     * Audio callback: drain the rendered samples. If the buffer runs dry, output silence
+     * rather than running the synthesizer, which would consume speech data out of step with the CPU.
+     */
     update(buffer: Int16Array, length: number) {
-        this.process(buffer, length);
+        this.adjustRate(length);
+        let i = 0;
+        while (i < length && this.ringStart !== this.ringEnd) {
+            buffer[i++] = this.ringBuffer[this.ringStart];
+            this.ringStart = (this.ringStart + 1) % TMS5200.RING_BUFFER_LENGTH;
+        }
+        while (i < length) {
+            buffer[i++] = 0;
+        }
+    }
+
+    private getBuffered(): number {
+        return (this.ringEnd - this.ringStart + TMS5200.RING_BUFFER_LENGTH) % TMS5200.RING_BUFFER_LENGTH;
+    }
+
+    private adjustRate(callbackLength: number) {
+        // PI controller aiming for two callbacks of buffered audio when the
+        // callback runs. The integral term absorbs a steady speed difference
+        // between emulated time and the audio clock.
+        const target = callbackLength * 2;
+        const error = (target - this.getBuffered()) / target;
+        const max = TMS5200.MAX_RATE_ADJUST;
+        const clamp = (x: number) => Math.max(-max, Math.min(max, x));
+        this.rateIntegral = clamp(this.rateIntegral + error * 0.002);
+        this.rate = 1 + clamp(error * 0.02 + this.rateIntegral);
+    }
+
+    private clearBuffer() {
+        this.ringStart = this.ringEnd = 0;
+        this.cycleRemainder = 0;
+        this.rate = 1;
+        this.rateIntegral = 0;
+    }
+
+    private process_pending_command() {
+        if (this.m_pending_command !== -1 && this.m_io_ready) {
+            const cmd = this.m_pending_command;
+            this.m_pending_command = -1;
+            this.process_command(cmd);
+        }
     }
 
     public isReady(): Observable<boolean> {
@@ -557,15 +643,13 @@ export class TMS5200 implements Speech {
             }
         } else { // (! m_speak_external)
             // RM: Added
-            // If already speaking, suspend the CPU until ready, then execute the command
+            // If already speaking, suspend the CPU until ready, then execute the command.
+            // The command is executed from advance() as soon as the stop frame has been
+            // parsed, i.e. before the CPU gets to run again.
             if (this.m_talk_status) {
+                this.m_pending_command = data;
                 this.m_io_ready = false;
                 this.update_ready_state();
-                firstValueFrom(this.m_ready_handler).then(
-                    (ready) => {
-                        this.process_command(data);
-                    }
-                );
             } else {
                 // R Nabet : we parse commands at once.  It is necessary for such commands as read.
                 this.process_command(data);
@@ -668,19 +752,6 @@ export class TMS5200 implements Speech {
             val = this.rom_read(count);
         }
 
-        return val;
-    }
-
-    private peek_bits(count: number): number {
-        let val = 0;
-        while (count-- > 0) {
-            val = (val << 1) | ((this.m_fifo[this.tmp_fifo_head] >> this.tmp_fifo_bits_taken) & 1);
-            this.tmp_fifo_bits_taken++;
-            if (this.tmp_fifo_bits_taken >= 8) {
-                this.tmp_fifo_head = (this.tmp_fifo_head + 1) % TMS5200.FIFO_SIZE;
-                this.tmp_fifo_bits_taken = 0;
-            }
-        }
         return val;
     }
 
@@ -1199,23 +1270,6 @@ export class TMS5200 implements Speech {
 
     private parse_frame() {
 
-        // RM: Added to prevent audio issues when running out of bits
-        if (this.m_speak_external) {
-            const requiredBits = this.getRequiredBits();
-            const bitsLeft = this.m_fifo_count * 8 - this.m_fifo_bits_taken;
-            // console.log("Frame requires", requiredBits, ". Bits left=", bitsLeft);
-            if (requiredBits > 4 && requiredBits >= bitsLeft || requiredBits === 4 && requiredBits > bitsLeft) {
-                this.log.warn("Frame requires " + requiredBits + ". Bits left=" + bitsLeft + " at PC = " + Util.toHexWord(this.cpu.getPc()));
-                this.parse_frame_attempts++;
-                if (this.parse_frame_attempts > 8) {
-                    this.m_talk_status = false;
-                    this.m_buffer_empty = true;
-                }
-                return 0;
-            }
-        }
-        this.parse_frame_attempts = 0;
-
         let indx, i, rep_flag;
 
         // We actually don't care how many bits are left in the fifo here; the frame subpart will be processed normally,
@@ -1301,23 +1355,6 @@ export class TMS5200 implements Speech {
         return 1;
     }
 
-    private getRequiredBits() {
-        // RM: A frame can take up to 50 bits
-        this.tmp_fifo_head = this.m_fifo_head;
-        this.tmp_fifo_bits_taken = this.m_fifo_bits_taken;
-        let requiredBits = this.m_coeff.energy_bits;
-        const energyIdx = this.peek_bits(this.m_coeff.energy_bits);
-        if (energyIdx !== 0 && energyIdx !== 15) {
-            requiredBits += 1 + this.m_coeff.pitch_bits;
-            const repFlag = this.peek_bits(1);
-            const pitchIdx = this.peek_bits(this.m_coeff.pitch_bits);
-            if (!repFlag) {
-                requiredBits += 18 + (pitchIdx !== 0 ? 21 : 0) ;
-            }
-        }
-        return requiredBits;
-    }
-
     private ranout(pos: number) {
         this.log.warn("Ran out of bits on a parse ('" + pos + "') at PC = " + Util.toHexWord(this.cpu.getPc()));
         return 0;
@@ -1401,6 +1438,7 @@ export class TMS5200 implements Speech {
         this.m_schedule_dummy_read = false;
 
         this.m_io_ready = true;
+        this.m_pending_command = -1;
     }
 
     /**********************************************************************************************
@@ -1514,7 +1552,8 @@ export class TMS5200 implements Speech {
             m_load_pointer: this.m_load_pointer,
             m_ROM_bits_count: this.m_ROM_bits_count,
             m_irq_pin: this.m_irq_pin,
-            m_io_ready: this.m_io_ready
+            m_io_ready: this.m_io_ready,
+            m_pending_command: this.m_pending_command
         };
     }
 
@@ -1556,5 +1595,7 @@ export class TMS5200 implements Speech {
         this.m_ROM_bits_count = state.m_ROM_bits_count;
         this.m_irq_pin = state.m_irq_pin;
         this.m_io_ready = state.m_io_ready;
+        this.m_pending_command = state.m_pending_command ?? -1;
+        this.clearBuffer();
     }
 }

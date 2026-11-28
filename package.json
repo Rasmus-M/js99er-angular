@@ -9,6 +9,7 @@
     "test": "ng test",
     "test:gigacart": "node tools/gigacart-test.cjs",
     "test:sidmaster": "node tools/sid-master-test.cjs",
+    "test:speech": "node tools/speech-test.cjs",
     "lint": "ng lint",
     "e2e": "ng e2e",
     "asbuild:debug": "asc assembly/index.ts --target debug --importMemory --memoryBase 98304 --runtime stub",

@@ -6,6 +6,7 @@ export interface Speech extends Stateful {
     setEnabled(enabled: boolean): void;
     write(b: number): void;
     read(): number;
+    advance(cycles: number): void;
     update(buffer: Int16Array, length: number): void;
     isReady(): Observable<boolean>;
 }
