@@ -59,19 +59,19 @@ test('command written while talking is held until the stop frame, before the CPU
     TMS5200.ROM[addr + 4] = 0xff;
     const s = make();
     const events = [];
-    s.isReady().subscribe(ready => events.push(['ready', ready, s.m_pending_command]));
+    s.isReady().subscribe(ready => events.push(['ready', ready, s.m_pending_write]));
     for (const nibble of [0x0, 0x0, 0xf, 0x7, 0x0]) s.write(0x40 | nibble);
     s.write(0x50); // speak
     assert.equal(s.read() & 0x80, 0x80);
     s.write(0x40); // load address while talking -> pending
-    assert.equal(s.m_pending_command, 0x40);
+    assert.equal(s.m_pending_write, 0x40);
     assert.deepEqual(events.at(-1).slice(0, 2), ['ready', false]);
     let scanlines = 0;
-    while (s.m_pending_command !== -1 && scanlines < 258 * 120) {
+    while (s.m_pending_write !== -1 && scanlines < 258 * 120) {
         s.advance(SCANLINE);
         scanlines++;
     }
-    assert.equal(s.m_pending_command, -1, 'pending command executed');
+    assert.equal(s.m_pending_write, -1, 'pending command executed');
     assert.deepEqual(events.at(-1).slice(0, 2), ['ready', true]);
     assert.equal(s.read() & 0x80, 0, 'talk status cleared');
     assert.ok(scanlines * SCANLINE / 3000 < 400);
@@ -92,4 +92,28 @@ test('FIFO underrun without stop frame sets BE and halts speech', () => {
     assert.ok(scanlines < 258 * 30, 'halted after ' + (scanlines * SCANLINE / 3000) + ' ms');
     for (let i = 0; i < 258 * 2; i++) s.advance(SCANLINE); // halts at the next frame boundary (<= 25 ms)
     assert.equal(s.m_speaking_now, false);
+});
+
+test('a full FIFO only holds the CPU when another byte is written', () => {
+    const s = make();
+    const events = [];
+    s.isReady().subscribe(ready => events.push(ready));
+    s.write(0x60);
+    for (let i = 0; i < 16; i++) s.write(0x00); // fill the FIFO with silent frames
+    assert.equal(s.m_fifo_count, 16);
+    assert.ok(!events.includes(false), 'still ready with a full FIFO');
+    s.write(0xff); // no room: held, /READY inactive
+    assert.equal(s.m_pending_write, 0xff);
+    assert.equal(events.at(-1), false);
+    assert.equal(s.m_fifo_count, 16);
+    let scanlines = 0;
+    while (s.m_pending_write !== -1 && scanlines < 258 * 120) {
+        s.advance(SCANLINE);
+        scanlines++;
+    }
+    assert.equal(events.at(-1), true, 'ready again');
+    // Released as soon as the first byte (two 4-bit silent frames) has been shifted out
+    assert.ok(scanlines * SCANLINE / 3000 < 60, 'released after ' + (scanlines * SCANLINE / 3000) + ' ms');
+    assert.equal(s.m_fifo_count, 16);
+    assert.equal(s.m_fifo[(s.m_fifo_tail + 15) % 16], 0xff, 'held byte added to the FIFO');
 });

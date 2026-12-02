@@ -427,7 +427,6 @@ export class TMS5200 implements Speech {
     private m_load_pointer: number;
     private m_ROM_bits_count: number;
     private m_irq_pin: number;
-    private m_io_ready: boolean;
     private m_irq_handler = new Subject<boolean>();
     private m_ready_handler = new Subject<boolean>();
     private m_fifo_bits_taken: number;
@@ -438,8 +437,8 @@ export class TMS5200 implements Speech {
     private m_current_energy: number;
     private m_ready_pin: boolean;
 
-    // Command written while talking, executed when the current speech has finished (-1 = none)
-    private m_pending_command = -1;
+    // Byte written while the chip couldn't accept it; /READY is inactive until it has been taken (-1 = none)
+    private m_pending_write = -1;
 
     private ringBuffer = new Int16Array(TMS5200.RING_BUFFER_LENGTH);
     private ringStart = 0;
@@ -537,7 +536,7 @@ export class TMS5200 implements Speech {
                 this.ringEnd = (this.ringEnd + 1) % TMS5200.RING_BUFFER_LENGTH;
             }
             samples -= chunk;
-            this.process_pending_command();
+            this.process_pending_write();
         }
         // Drop the oldest samples if the audio callback falls behind (or isn't running)
         if (this.getBuffered() > TMS5200.MAX_BUFFERED) {
@@ -584,11 +583,16 @@ export class TMS5200 implements Speech {
         this.rateIntegral = 0;
     }
 
-    private process_pending_command() {
-        if (this.m_pending_command !== -1 && this.m_io_ready) {
-            const cmd = this.m_pending_command;
-            this.m_pending_command = -1;
-            this.process_command(cmd);
+    /**
+     * Complete a write that was held because the chip couldn't accept it,
+     * and release /READY so the CPU can continue.
+     */
+    private process_pending_write() {
+        if (this.m_pending_write !== -1 && this.can_accept_write()) {
+            const data = this.m_pending_write;
+            this.m_pending_write = -1;
+            this.accept_write(data);
+            this.update_ready_state();
         }
     }
 
@@ -607,6 +611,22 @@ export class TMS5200 implements Speech {
     ***********************************************************************************************/
 
     private data_write(data: number) {
+        // RM: If the chip can't take the byte now (FIFO full during speak external, or
+        // a command written while talking), /READY stays inactive and the CPU is held
+        // until it can. The write is completed from advance(), before the CPU runs again.
+        if (this.can_accept_write()) {
+            this.accept_write(data);
+        } else {
+            this.m_pending_write = data;
+            this.update_ready_state();
+        }
+    }
+
+    private can_accept_write(): boolean {
+        return this.m_speak_external ? this.m_fifo_count < TMS5200.FIFO_SIZE : !this.m_talk_status;
+    }
+
+    private accept_write(data: number) {
         if (this.m_speak_external) { // If we're in speak external mode
             this.log.debug("External speech: " + Util.toHexByte(data));
             // add this byte to the FIFO
@@ -642,18 +662,8 @@ export class TMS5200 implements Speech {
                 // at this point, /READY should remain HIGH/inactive until the fifo has at least one byte open in it.
             }
         } else { // (! m_speak_external)
-            // RM: Added
-            // If already speaking, suspend the CPU until ready, then execute the command.
-            // The command is executed from advance() as soon as the stop frame has been
-            // parsed, i.e. before the CPU gets to run again.
-            if (this.m_talk_status) {
-                this.m_pending_command = data;
-                this.m_io_ready = false;
-                this.update_ready_state();
-            } else {
-                // R Nabet : we parse commands at once.  It is necessary for such commands as read.
-                this.process_command(data);
-            }
+            // R Nabet : we parse commands at once.  It is necessary for such commands as read.
+            this.process_command(data);
         }
     }
 
@@ -783,9 +793,8 @@ export class TMS5200 implements Speech {
      ***********************************************************************************************/
 
     private ready_read(): boolean {
-        const notReady = !this.m_io_ready
-            || this.m_fifo_count >= TMS5200.FIFO_SIZE && this.m_speak_external;
-        return !notReady;
+        // Not ready only while a write is being held
+        return this.m_pending_write === -1;
     }
 
     /**********************************************************************************************
@@ -855,7 +864,6 @@ export class TMS5200 implements Speech {
                     const NEW_FRAME_STOP_FLAG = (this.m_new_frame_energy_idx === 0xF);     // 1 if this is a stop (Energy = 0xF) frame
                     if (NEW_FRAME_STOP_FLAG) {
                         this.m_talk_status = this.m_speak_external = false;
-                        this.m_io_ready = true; // RM: Added
                         this.set_interrupt_state(1);
                         this.update_status_and_ints();
                     }
@@ -1403,6 +1411,7 @@ export class TMS5200 implements Speech {
         this.m_speaking_now = this.m_speak_external = this.m_talk_status = false;
         this.m_irq_pin = 0;
         this.m_ready_pin = false;
+        this.m_pending_write = -1;
         this.set_interrupt_state(0);
         this.update_ready_state();
         this.m_buffer_empty = this.m_buffer_low = true;
@@ -1436,9 +1445,6 @@ export class TMS5200 implements Speech {
         // falsely shifted.
         this.rom_read(1);
         this.m_schedule_dummy_read = false;
-
-        this.m_io_ready = true;
-        this.m_pending_command = -1;
     }
 
     /**********************************************************************************************
@@ -1552,8 +1558,7 @@ export class TMS5200 implements Speech {
             m_load_pointer: this.m_load_pointer,
             m_ROM_bits_count: this.m_ROM_bits_count,
             m_irq_pin: this.m_irq_pin,
-            m_io_ready: this.m_io_ready,
-            m_pending_command: this.m_pending_command
+            m_pending_write: this.m_pending_write
         };
     }
 
@@ -1594,8 +1599,7 @@ export class TMS5200 implements Speech {
         this.m_load_pointer = state.m_load_pointer;
         this.m_ROM_bits_count = state.m_ROM_bits_count;
         this.m_irq_pin = state.m_irq_pin;
-        this.m_io_ready = state.m_io_ready;
-        this.m_pending_command = state.m_pending_command ?? -1;
+        this.m_pending_write = state.m_pending_write ?? -1;
         this.clearBuffer();
     }
 }
