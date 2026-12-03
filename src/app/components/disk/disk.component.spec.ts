@@ -1,7 +1,7 @@
 import {waitForAsync, ComponentFixture, TestBed} from '@angular/core/testing';
 
 import {DiskComponent} from './disk.component';
-import {NO_ERRORS_SCHEMA} from "@angular/core";
+import {inputBinding, NO_ERRORS_SCHEMA, signal} from "@angular/core";
 import {CommandDispatcherService} from "../../services/command-dispatcher.service";
 import { MatTableModule } from "@angular/material/table";
 
@@ -19,9 +19,12 @@ describe('DiskComponent', () => {
     }));
 
     beforeEach(() => {
-        fixture = TestBed.createComponent(DiskComponent);
+        fixture = TestBed.createComponent(DiskComponent, {
+            bindings: [
+                inputBinding('diskImages', signal([]))
+            ]
+        });
         component = fixture.componentInstance;
-        component.diskImages = [];
         fixture.detectChanges();
     });
 
