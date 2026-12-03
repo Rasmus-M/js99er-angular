@@ -133,7 +133,7 @@ export class Settings {
     }
 
     isGoogleDriveEnabled(): boolean {
-        return this.enableGoogleDrive;
+        return false; // this.enableGoogleDrive;
     }
 
     setGoogleDriveEnabled(enabled: boolean) {

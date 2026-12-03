@@ -62,7 +62,7 @@ export class TI994A implements Console, Stateful {
     private diskDrives: DiskDrive[];
     private fdc: FDC | null;
     private googleFdc: GoogleDriveFDC;
-    private googleDrives: GoogleDrive[];
+    // private googleDrives: GoogleDrive[];
     private tipi: TIPI | null;
     private ramDisk: RAMDisk | null;
     private sidMaster: SIDMaster | null = null;
@@ -176,9 +176,9 @@ export class TI994A implements Console, Stateful {
         if (this.fdc) {
             this.fdc.reset();
         }
-        for (let i = 0; i < this.googleDrives.length; i++) {
-            this.googleDrives[i].reset();
-        }
+        // for (let i = 0; i < this.googleDrives.length; i++) {
+        //     this.googleDrives[i].reset();
+        // }
         if (this.tipi) {
             this.tipi.reset();
         }
@@ -255,17 +255,17 @@ export class TI994A implements Console, Stateful {
         if (this.googleFdc) {
             this.memory.deregisterPeripheralCard(this.googleFdc);
         }
-        if (this.settings.isGoogleDriveEnabled()) {
-            this.googleDrives = [
-                new GoogleDrive("GDR1", "Js99erDrives/GDR1"),
-                new GoogleDrive("GDR2", "Js99erDrives/GDR2"),
-                new GoogleDrive("GDR3", "Js99erDrives/GDR3")
-            ];
-            this.googleFdc = new GoogleDriveFDC(this, this.googleDrives);
-            this.memory.registerPeripheralCard(this.googleFdc);
-        } else {
-            this.googleDrives = [];
-        }
+        // if (this.settings.isGoogleDriveEnabled()) {
+        //     this.googleDrives = [
+        //         new GoogleDrive("GDR1", "Js99erDrives/GDR1"),
+        //         new GoogleDrive("GDR2", "Js99erDrives/GDR2"),
+        //         new GoogleDrive("GDR3", "Js99erDrives/GDR3")
+        //     ];
+        //     this.googleFdc = new GoogleDriveFDC(this, this.googleDrives);
+        //     this.memory.registerPeripheralCard(this.googleFdc);
+        // } else {
+        //     this.googleDrives = [];
+        // }
     }
 
     public setTIPI() {
