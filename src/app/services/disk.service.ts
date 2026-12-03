@@ -13,7 +13,7 @@ import {ConsoleEvent, ConsoleEventType} from '../classes/console-event';
 import {DiskFile} from '../emulator/devices/disk-file';
 import {DatabaseService} from "./database.service";
 import {forkJoin} from "rxjs";
-import {BlobReader, BlobWriter, Entry, ZipReader} from "@zip.js/zip.js";
+import {BlobReader, BlobWriter, Entry, FileEntry, ZipReader} from "@zip.js/zip.js";
 import {Software} from "../classes/software";
 import {HttpClient} from "@angular/common/http";
 import {Util} from "../classes/util";
@@ -131,7 +131,7 @@ export class DiskService {
         return subject.asObservable();
     }
 
-    loadDiskFileFromZipEntry(entry: Entry, diskDrive: DiskDrive): Observable<DiskImage> {
+    loadDiskFileFromZipEntry(entry: FileEntry, diskDrive: DiskDrive): Observable<DiskImage> {
         const subject = new Subject<DiskImage>();
         entry.getData!(new BlobWriter()).then(
             (blob: Blob) => {

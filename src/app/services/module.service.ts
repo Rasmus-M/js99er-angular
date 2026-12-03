@@ -6,7 +6,7 @@ import {Injectable} from '@angular/core';
 import {Observable} from 'rxjs';
 import {Subject} from 'rxjs';
 import {forkJoin} from "rxjs";
-import {BlobReader, BlobWriter, Entry, HttpReader, Reader, TextWriter, URLString, ZipReader} from "@zip.js/zip.js";
+import {BlobReader, BlobWriter, Entry, FileEntry, HttpReader, Reader, TextWriter, URLString, ZipReader} from "@zip.js/zip.js";
 @Injectable()
 export class ModuleService {
 
@@ -136,7 +136,7 @@ export class ModuleService {
         return subject.asObservable();
     }
 
-    loadRPKModule(layoutEntry: Entry, entries: Entry[], subject: Subject<Software>) {
+    loadRPKModule(layoutEntry: FileEntry, entries: Entry[], subject: Subject<Software>) {
         layoutEntry.getData!(
             new TextWriter('ISO-8859-1')
         ).then(
@@ -151,7 +151,7 @@ export class ModuleService {
                     module: Software = new Software(),
                     observables = [];
                 if (pcbType?.startsWith('gigacart')) {
-                    this.loadGigacartRPK(pcb, entries).then(loaded => {
+                    this.loadGigacartRPK(pcb, entries.filter(entry => this.entryIsFileEntry(entry))).then(loaded => {
                         subject.next(loaded);
                         subject.complete();
                     }).catch(error => subject.error(error));
@@ -178,7 +178,7 @@ export class ModuleService {
                                     entry = entries[j];
                                 }
                             }
-                            if (entry) {
+                            if (entry && this.entryIsFileEntry(entry)) {
                                 observables.push(this.loadRPKEntry(entry, filename, romId, socketId));
                             }
                         }
@@ -186,11 +186,11 @@ export class ModuleService {
                 }
                 forkJoin(observables).subscribe({
                     next: (softwares: Software[]) => {
-                        const roms = softwares.filter(s => s.rom);
+                        const localRoms = softwares.filter(s => s.rom);
                         // Keep large single-ROM images in a typed array. Expanding
                         // a 512 MiB image into a number[] exhausts browser memory.
-                        if (roms.length === 1 && roms[0].socketId !== 'rom2_socket') {
-                            module.rom = ModuleService.padROM(roms[0].rom);
+                        if (localRoms.length === 1 && localRoms[0].socketId !== 'rom2_socket') {
+                            module.rom = ModuleService.padROM(localRoms[0].rom);
                             module.grom = softwares.find(s => s.grom)?.grom!;
                             subject.next(module);
                             subject.complete();
@@ -223,7 +223,7 @@ export class ModuleService {
         );
     }
 
-    private async loadGigacartRPK(pcb: Element, entries: Entry[]): Promise<Software> {
+    private async loadGigacartRPK(pcb: Element, entries: FileEntry[]): Promise<Software> {
         const sockets = Array.from(pcb.getElementsByTagName('socket'));
         const resources = Array.from(pcb.ownerDocument.getElementsByTagName('rom'));
         if (sockets.some(s => !['rom_socket', 'grom_socket'].includes(s.getAttribute('id') || ''))) {
@@ -231,12 +231,20 @@ export class ModuleService {
         }
         const read = async (id: string, required: boolean): Promise<Uint8Array | undefined> => {
             const matches = sockets.filter(s => s.getAttribute('id') === id);
-            if (!required && matches.length === 0) return undefined;
-            if (matches.length !== 1) throw new Error('Missing or duplicate Gigacart socket: ' + id);
+            if (!required && matches.length === 0) {
+                return undefined;
+            }
+            if (matches.length !== 1) {
+                throw new Error('Missing or duplicate Gigacart socket: ' + id);
+            }
             const roms = resources.filter(r => r.getAttribute('id') === matches[0].getAttribute('uses'));
-            if (roms.length !== 1) throw new Error('Missing or duplicate Gigacart ROM resource: ' + id);
+            if (roms.length !== 1) {
+                throw new Error('Missing or duplicate Gigacart ROM resource: ' + id);
+            }
             const files = entries.filter(e => !e.directory && e.filename === roms[0].getAttribute('file'));
-            if (files.length !== 1) throw new Error('Missing or duplicate Gigacart image: ' + id);
+            if (files.length !== 1) {
+                throw new Error('Missing or duplicate Gigacart image: ' + id);
+            }
             const blob = await files[0].getData!(new BlobWriter());
             return new Uint8Array(await blob.arrayBuffer());
         };
@@ -250,7 +258,7 @@ export class ModuleService {
         return module;
     }
 
-    private loadRPKEntry(entry: Entry, filename: string, romId: string, socketId: string): Observable<Software> {
+    private loadRPKEntry(entry: FileEntry, filename: string, romId: string, socketId: string): Observable<Software> {
         const subject = new Subject<Software>();
         entry.getData!(
             new BlobWriter()
@@ -282,7 +290,7 @@ export class ModuleService {
         const observables: Observable<Software>[] = [];
         entries.forEach((entry) => {
             this.log.info(entry.filename);
-            if (this.getExtension(entry.filename) === 'bin') {
+            if (this.getExtension(entry.filename) === 'bin' && this.entryIsFileEntry(entry)) {
                 observables.push(this.loadZipEntry(entry));
             }
         });
@@ -294,7 +302,7 @@ export class ModuleService {
         );
     }
 
-    loadZipEntry(entry: Entry): Observable<Software> {
+    loadZipEntry(entry: FileEntry): Observable<Software> {
         const
             subject = new Subject<Software>(),
             software = new Software(),
@@ -471,5 +479,9 @@ export class ModuleService {
         let extension = filename.split('.').pop();
         extension = extension ? extension.toLowerCase() : "";
         return extension;
+    }
+
+    entryIsFileEntry(entry: Entry): entry is FileEntry {
+        return (entry as FileEntry).getData !== undefined;
     }
 }
