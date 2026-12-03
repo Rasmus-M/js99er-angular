@@ -5,7 +5,7 @@ process.env.TS_NODE_COMPILER_OPTIONS = JSON.stringify({module:'commonjs',moduleR
 require('ts-node/register/transpile-only');
 const {Log} = require('../src/app/classes/log.ts');
 Log.getLog = () => ({info(){},warn(){}});
-const {Tape} = require('../src/app/emulator/classes/tape.ts');
+const {Tape} = require('../src/app/emulator/devices/tape.ts');
 function tapeAt(rate) {
     global.AudioContext = class {sampleRate = rate};
     const tape = new Tape();tape.reset();return tape;

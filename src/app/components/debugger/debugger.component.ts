@@ -1,7 +1,7 @@
 import {Component, ElementRef, Input, OnChanges, OnDestroy, OnInit, signal, SimpleChanges} from '@angular/core';
 import {Subscription} from 'rxjs';
 import $ from 'jquery';
-import {TI994A} from '../../emulator/classes/ti994a';
+import {TI994A} from '../../emulator/devices/ti994a';
 import {DisassemblerService} from '../../services/disassembler.service';
 import {EventDispatcherService} from '../../services/event-dispatcher.service';
 import {ConsoleEvent, ConsoleEventType} from '../../classes/console-event';

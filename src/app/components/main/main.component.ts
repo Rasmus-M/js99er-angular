@@ -1,6 +1,6 @@
 import {AfterViewInit, Component, ElementRef, OnDestroy, OnInit, signal} from '@angular/core';
-import {DiskImage} from "../../emulator/classes/disk-image";
-import {TI994A} from "../../emulator/classes/ti994a";
+import {DiskImage} from "../../emulator/devices/disk-image";
+import {TI994A} from "../../emulator/devices/ti994a";
 import {firstValueFrom, Subscription} from "rxjs";
 import {Log} from "../../classes/log";
 import {ActivatedRoute, Params, UrlSegment} from "@angular/router";

@@ -7,9 +7,9 @@ process.env.TS_NODE_COMPILER_OPTIONS = JSON.stringify({module: 'commonjs', modul
 require('ts-node/register/transpile-only');
 const {Log} = require('../src/app/classes/log.ts');
 Log.getLog = () => ({info() {}, warn() {}, debug() {}, error() {}});
-const {SIDMaster} = require('../src/app/emulator/classes/sid-master.ts');
-const {Memory} = require('../src/app/emulator/classes/memory.ts');
-const {CRU} = require('../src/app/emulator/classes/cru.ts');
+const {SIDMaster} = require('../src/app/emulator/devices/sid-master.ts');
+const {Memory} = require('../src/app/emulator/devices/memory.ts');
+const {CRU} = require('../src/app/emulator/devices/cru.ts');
 const {Settings} = require('../src/app/classes/settings.ts');
 
 const SAMPLE_RATE = 48000;

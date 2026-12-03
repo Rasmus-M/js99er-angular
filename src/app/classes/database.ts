@@ -1,6 +1,6 @@
 import {Log} from './log';
-import {DiskImage} from '../emulator/classes/disk-image';
-import {DiskDrive} from '../emulator/classes/disk-drive';
+import {DiskImage} from '../emulator/devices/disk-image';
+import {DiskDrive} from '../emulator/devices/disk-drive';
 import {MemoryBlock, Software} from "./software";
 import {Settings} from "./settings";
 

@@ -1,5 +1,5 @@
 import {AfterViewInit, Component, ElementRef, Input, NgZone, OnDestroy, OnInit} from '@angular/core';
-import {DiskImage} from '../classes/disk-image';
+import {DiskImage} from '../devices/disk-image';
 import {Setting, Settings} from '../../classes/settings';
 import {CommandDispatcherService} from '../../services/command-dispatcher.service';
 import {Subscription} from 'rxjs';
@@ -9,8 +9,8 @@ import {Log} from '../../classes/log';
 import {DiskService} from '../../services/disk.service';
 import {SettingsService} from '../../services/settings.service';
 import {EventDispatcherService} from '../../services/event-dispatcher.service';
-import {DiskDrive} from '../classes/disk-drive';
-import {Tape} from '../classes/tape';
+import {DiskDrive} from '../devices/disk-drive';
+import {Tape} from '../devices/tape';
 import {Software} from '../../classes/software';
 import {ConsoleFactoryService} from "../services/console-factory.service";
 import {Console} from "../interfaces/console";

@@ -7,7 +7,7 @@ process.env.TS_NODE_COMPILER_OPTIONS = JSON.stringify({module: 'commonjs', modul
 require('ts-node/register/transpile-only');
 const {Log} = require('../src/app/classes/log.ts');
 Log.getLog = () => ({info() {}, warn() {}, debug() {}, error() {}});
-const {TMS5200} = require('../src/app/emulator/classes/tms5200.ts');
+const {TMS5200} = require('../src/app/emulator/devices/tms5200.ts');
 
 const cpu = {getPc: () => 0};
 const SCANLINE = 194;

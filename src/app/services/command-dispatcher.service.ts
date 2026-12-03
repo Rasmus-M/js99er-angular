@@ -5,8 +5,8 @@ import {Command, CommandType} from '../classes/command';
 import {Subscription} from 'rxjs';
 import {Software} from '../classes/software';
 import {Setting, Settings} from '../classes/settings';
-import {DiskImage} from '../emulator/classes/disk-image';
-import {DiskFile} from '../emulator/classes/disk-file';
+import {DiskImage} from '../emulator/devices/disk-image';
+import {DiskFile} from '../emulator/devices/disk-file';
 import {Breakpoint} from "../classes/breakpoint";
 
 

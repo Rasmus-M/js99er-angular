@@ -5,7 +5,7 @@ const {test} = require('node:test');
 require('@angular/compiler');
 process.env.TS_NODE_COMPILER_OPTIONS = JSON.stringify({module: 'commonjs', moduleResolution: 'node', target: 'es2020'});
 require('ts-node/register/transpile-only');
-const {Cartridge} = require('../src/app/emulator/classes/cartridge.ts');
+const {Cartridge} = require('../src/app/emulator/devices/cartridge.ts');
 const {Software} = require('../src/app/classes/software.ts');
 const {Settings} = require('../src/app/classes/settings.ts');
 const {gigacartOptions} = require('../src/app/classes/gigacart.ts');

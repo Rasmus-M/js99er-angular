@@ -1,7 +1,7 @@
 import {Injectable} from '@angular/core';
 import {Database} from '../classes/database';
-import {DiskImage} from '../emulator/classes/disk-image';
-import {DiskDrive} from '../emulator/classes/disk-drive';
+import {DiskImage} from '../emulator/devices/disk-image';
+import {DiskDrive} from '../emulator/devices/disk-drive';
 import {firstValueFrom, ReplaySubject, Subject} from "rxjs";
 import {Observable} from "rxjs";
 import {Software} from "../classes/software";

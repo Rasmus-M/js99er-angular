@@ -1,8 +1,8 @@
 import {Injectable} from '@angular/core';
 import {Observable, Subject, Subscription} from 'rxjs';
 import {ConsoleEvent, ConsoleEventType} from '../classes/console-event';
-import {DiskImage} from '../emulator/classes/disk-image';
-import {DiskDrive} from '../emulator/classes/disk-drive';
+import {DiskImage} from '../emulator/devices/disk-image';
+import {DiskDrive} from '../emulator/devices/disk-drive';
 import {Console} from "../emulator/interfaces/console";
 import {Command, CommandType} from "../classes/command";
 import {Breakpoint} from "../classes/breakpoint";

@@ -1,15 +1,15 @@
 import {Component, input, OnDestroy, OnInit, signal, computed} from '@angular/core';
 import {Subscription} from 'rxjs';
-import {DiskImage} from '../../emulator/classes/disk-image';
-import {DiskFile} from '../../emulator/classes/disk-file';
+import {DiskImage} from '../../emulator/devices/disk-image';
+import {DiskFile} from '../../emulator/devices/disk-file';
 import {EventDispatcherService} from '../../services/event-dispatcher.service';
 import {ConsoleEvent, ConsoleEventType} from '../../classes/console-event';
-import {TI994A} from '../../emulator/classes/ti994a';
+import {TI994A} from '../../emulator/devices/ti994a';
 import {CommandDispatcherService} from '../../services/command-dispatcher.service';
-import {DiskDrive} from '../../emulator/classes/disk-drive';
+import {DiskDrive} from '../../emulator/devices/disk-drive';
 import {SelectionModel} from '@angular/cdk/collections';
 import {faBan, faDownload, faHdd, faPlus, faSave, faTrash} from '@fortawesome/free-solid-svg-icons';
-import {FileType} from "../../emulator/classes/disk";
+import {FileType} from "../../emulator/devices/disk";
 
 @Component({
     selector: 'disk',

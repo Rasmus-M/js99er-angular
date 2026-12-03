@@ -1,10 +1,10 @@
 import {Injectable} from '@angular/core';
-import {Tape} from '../emulator/classes/tape';
-import {TMS5200} from '../emulator/classes/tms5200';
+import {Tape} from '../emulator/devices/tape';
+import {TMS5200} from '../emulator/devices/tms5200';
 import {PSG} from '../emulator/interfaces/psg';
 import {Speech} from '../emulator/interfaces/speech';
 import {Log} from '../classes/log';
-import {SIDMaster} from '../emulator/classes/sid-master';
+import {SIDMaster} from '../emulator/devices/sid-master';
 
 @Injectable()
 export class AudioService {
