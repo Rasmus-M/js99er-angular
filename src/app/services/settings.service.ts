@@ -1,5 +1,5 @@
 import {Injectable} from '@angular/core';
-import {RAMType, Setting, Settings, PSGType, TIPIType, VDPType, DiskType, RAMDiskType} from '../classes/settings';
+import {RAMType, Setting, Settings, PSGType, TIPIType, VDPType, VDPEngine, PICO9918Base, DiskType, RAMDiskType, supportedVDP} from '../classes/settings';
 import {CommandDispatcherService} from './command-dispatcher.service';
 import {EventDispatcherService} from './event-dispatcher.service';
 
@@ -29,6 +29,13 @@ export class SettingsService {
             }
             if (storage.getItem('vdp') != null) {
                 this.settings.setVDP(storage.getItem('vdp') as VDPType);
+            }
+            if (storage.getItem('vdpEngine') != null) {
+                this.settings.setVDPEngine(storage.getItem('vdpEngine') as VDPEngine);
+            }
+            this.settings.setVDP(supportedVDP(this.settings.getVDPEngine(), this.settings.getVDP()));
+            if (storage.getItem('pico9918Base') != null) {
+                this.settings.setPICO9918Base(storage.getItem('pico9918Base') as PICO9918Base);
             }
             if (storage.getItem('enableSound') != null) {
                 this.settings.setSoundEnabled(storage.getItem('enableSound') === 'true');
@@ -171,6 +178,48 @@ export class SettingsService {
                 this.storage.setItem('vdp', vdp);
             }
             this.commandDispatcherService.changeSetting(Setting.VDP, vdp);
+        }
+    }
+
+    getVDPEngine(): VDPEngine {
+        return this.settings.getVDPEngine();
+    }
+
+    setVDPEngine(engine: VDPEngine) {
+        if (engine !== this.settings.getVDPEngine()) {
+            const vdp = supportedVDP(engine, this.settings.getVDP());
+            this.settings.setVDPEngine(engine);
+            this.settings.setVDP(vdp);
+            if (this.persistent && this.storage) {
+                this.storage.setItem('vdpEngine', engine);
+                this.storage.setItem('vdp', vdp);
+            }
+            this.commandDispatcherService.changeSetting(Setting.VDP_ENGINE, engine);
+        }
+    }
+
+    getPICO9918Base(): PICO9918Base {
+        return this.settings.getPICO9918Base();
+    }
+
+    setPICO9918Base(base: PICO9918Base) {
+        if (base !== this.settings.getPICO9918Base()) {
+            this.settings.setPICO9918Base(base);
+            if (this.persistent && this.storage) {
+                this.storage.setItem('pico9918Base', base);
+            }
+            this.commandDispatcherService.changeSetting(Setting.PICO9918_BASE, base);
+        }
+    }
+
+    // The PICO9918's own configurator changed the base VDP, which the running console already uses
+    pico9918BaseConfigured(base: PICO9918Base) {
+        if (base !== this.settings.getPICO9918Base()) {
+            this.settings.setPICO9918Base(base);
+            if (this.persistent && this.storage) {
+                this.storage.setItem('pico9918Base', base);
+            }
+            this.eventDispatcherService.settingsChanged();
         }
     }
 
