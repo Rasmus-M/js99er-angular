@@ -42,7 +42,7 @@
   },
   "devDependencies": {
     "@angular-devkit/build-angular": "21.2.31",
-    "@angular/cli": "21.2.31",
+    "@angular/cli": "22.3.0",
     "@angular/compiler-cli": "21.2.27",
     "@angular/language-service": "21.2.27",
     "@types/dom-mediacapture-record": "^1.0.22",
