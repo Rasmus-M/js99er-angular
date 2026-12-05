@@ -97,7 +97,11 @@ export class WD177x {
     public setData(data: number) {
         this.log.debug("Set data " + Util.toHexByte(data));
         this.data = data;
-        this.writeByteToBuffer(data);
+        // Data-register writes also supply seek targets. Only WRITE SECTOR
+        // may collect bytes into a sector transfer.
+        if ((this.command & 0xe0) === 0xa0) {
+            this.writeByteToBuffer(data);
+        }
     }
 
     /*
