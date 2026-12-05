@@ -8,6 +8,12 @@ import {Util} from '../../classes/util';
 import {MemoryView} from "../../classes/memory-view";
 import {WasmService} from "../../services/wasm.service";
 import {VDPType} from "../../classes/settings";
+import {
+    VDPDebugView,
+    MODE_GRAPHICS, MODE_TEXT, MODE_TEXT_80, MODE_BITMAP, MODE_MULTICOLOR,
+    COLOR_MODE_NORMAL, COLOR_MODE_ECM_1, COLOR_MODE_ECM_2, COLOR_MODE_ECM_3,
+    drawPaletteImage, drawTilePatternImage, drawSpritePatternImage
+} from "./vdp-debug-views";
 
 // WASM memory addresses
 const paletteAddr = 0x10000;
@@ -20,16 +26,16 @@ export class F18A implements VDP {
     static readonly MAX_SCANLINE_SPRITES_JUMPER = true;
     static readonly SCANLINES_JUMPER = false;
 
-    static readonly MODE_GRAPHICS = 0;
-    static readonly MODE_TEXT = 1;
-    static readonly MODE_TEXT_80 = 2;
-    static readonly MODE_BITMAP = 3;
-    static readonly MODE_MULTICOLOR = 4;
+    static readonly MODE_GRAPHICS = MODE_GRAPHICS;
+    static readonly MODE_TEXT = MODE_TEXT;
+    static readonly MODE_TEXT_80 = MODE_TEXT_80;
+    static readonly MODE_BITMAP = MODE_BITMAP;
+    static readonly MODE_MULTICOLOR = MODE_MULTICOLOR;
 
-    static readonly COLOR_MODE_NORMAL = 0;
-    static readonly COLOR_MODE_ECM_1 = 1;
-    static readonly COLOR_MODE_ECM_2 = 2;
-    static readonly COLOR_MODE_ECM_3 = 3;
+    static readonly COLOR_MODE_NORMAL = COLOR_MODE_NORMAL;
+    static readonly COLOR_MODE_ECM_1 = COLOR_MODE_ECM_1;
+    static readonly COLOR_MODE_ECM_2 = COLOR_MODE_ECM_2;
+    static readonly COLOR_MODE_ECM_3 = COLOR_MODE_ECM_3;
 
     static readonly PALETTE = [
         // Palette 0, original 9918A NTSC color approximations
@@ -1182,273 +1188,42 @@ export class F18A implements VDP {
     }
 
     drawPaletteImage(canvas: HTMLCanvasElement): void {
-        const
-            size = 16,
-            width = canvas.width = 32 * size + 32,
-            height = canvas.height = 2 * size + 2,
-            canvasContext = canvas.getContext("2d");
-        if (canvasContext) {
-            canvasContext.fillStyle = "rgba(255, 255, 255, 1)";
-            canvasContext.fillRect(0, 0, width, height);
-            let color = 0;
-            for (let y = 0; y < height; y += size + 1) {
-                for (let x = 0; x < width; x += size + 1) {
-                    const rgbColor = this.palette[color];
-                    canvasContext.fillStyle = "rgba(" + rgbColor[0] + "," + rgbColor[1] + "," + rgbColor[2] + ",1)";
-                    canvasContext.fillRect(x, y, size, size);
-                    color++;
-                }
-            }
-        }
+        drawPaletteImage(canvas, this.getDebugView());
     }
 
     drawTilePatternImage(canvas: HTMLCanvasElement, section: number, gap: boolean) {
-        const
-            baseWidth = 256,
-            width = canvas.width = baseWidth + (gap ? 32 : 0),
-            baseHeight = 64,
-            height = canvas.height = baseHeight + (gap ? 8 : 0),
-            canvasContext = canvas.getContext("2d"),
-            screenMode = this.screenMode,
-            ram = this.ram,
-            baseTableOffset = section << 11,
-            colorTable = this.colorTable,
-            charPatternTable = this.charPatternTable,
-            colorTableMask = this.colorTableMask,
-            patternTableMask = this.patternTableMask,
-            tileColorMode = this.tileColorMode,
-            tilePaletteSelect = this.tilePaletteSelect1,
-            palette = this.palette,
-            fgColor = this.fgColor,
-            bgColor = this.bgColor;
-        if (!canvasContext) {
-            return;
-        }
-        const
-            imageData = canvasContext.createImageData(width, height),
-            imageDataData = imageData.data;
-        let
-            name: number,
-            tableOffset: number,
-            tileAttributeByte = 0,
-            colorByte: number,
-            bit: number,
-            transparentColor0: boolean,
-            patternByte: number,
-            patternAddr: number,
-            rowNameOffset: number,
-            lineOffset: number,
-            pixelOffset: number,
-            color: number,
-            rgbColor: number[],
-            imgDataAddr = 0;
-        for (let y = 0; y < baseHeight; y++) {
-            rowNameOffset = (y >> 3) << 5;
-            lineOffset = y & 7;
-            for (let x = 0; x < baseWidth; x++) {
-                color = 0;
-                pixelOffset = x & 7;
-                switch (screenMode) {
-                    case F18A.MODE_GRAPHICS:
-                        name = rowNameOffset + (x >> 3);
-                        if (tileColorMode !== F18A.COLOR_MODE_NORMAL) {
-                            tileAttributeByte = this.ram[colorTable + name];
-                            if ((tileAttributeByte & 0x40) !== 0) {
-                                // Flip X
-                                pixelOffset = 7 - pixelOffset;
-                            }
-                            if ((tileAttributeByte & 0x20) !== 0) {
-                                // Flip y
-                                lineOffset = 7 - lineOffset;
-                            }
-                            transparentColor0 = (tileAttributeByte & 0x10) !== 0;
-                        }
-                        bit = 0x80 >> pixelOffset;
-                        patternAddr = this.charPatternTable + (name << 3) + lineOffset;
-                        patternByte = this.ram[patternAddr];
-                        switch (this.tileColorMode) {
-                            case F18A.COLOR_MODE_NORMAL:
-                                const colorSet = this.ram[colorTable + (name >> 3)];
-                                color = (patternByte & bit) !== 0 ? (colorSet & 0xF0) >> 4 : (colorSet & 0x0F || bgColor) +
-                                    tilePaletteSelect;
-                                transparentColor0 = true;
-                                break;
-                            case F18A.COLOR_MODE_ECM_1:
-                                color = ((patternByte & bit) >> (7 - pixelOffset)) +
-                                    (tilePaletteSelect & 0x20) | ((tileAttributeByte & 0x0f) << 1);
-                                break;
-                            case F18A.COLOR_MODE_ECM_2:
-                                color =
-                                    (((patternByte & bit) >> (7 - pixelOffset)) |
-                                    (((this.ram[(patternAddr + this.tilePlaneOffset) & 0x3fff] & bit) >> (7 - pixelOffset)) << 1)) +
-                                    ((tileAttributeByte & 0x0f) << 2);
-                                break;
-                            case F18A.COLOR_MODE_ECM_3:
-                                color =
-                                    (((patternByte & bit) >> (7 - pixelOffset)) |
-                                    (((this.ram[(patternAddr + this.tilePlaneOffset) & 0x3fff] & bit) >> (7 - pixelOffset)) << 1) |
-                                    (((this.ram[(patternAddr + (this.tilePlaneOffset << 1)) & 0x3fff] & bit) >> (7 - pixelOffset)) << 2)) +
-                                    ((tileAttributeByte & 0x0e) << 2);
-                                break;
-                        }
-                        break;
-                    case F18A.MODE_BITMAP:
-                        name = rowNameOffset + (x >> 3);
-                        tableOffset = baseTableOffset + (name << 3);
-                        colorByte = ram[colorTable + (tableOffset & colorTableMask) + lineOffset];
-                        patternByte = ram[charPatternTable + (tableOffset & patternTableMask) + lineOffset];
-                        color = (patternByte & (0x80 >> (x & 7))) !== 0 ? (colorByte & 0xF0) >> 4 : colorByte & 0x0F;
-                        break;
-                    case F18A.MODE_TEXT:
-                    case F18A.MODE_TEXT_80:
-                        name = rowNameOffset + (x >> 3);
-                        patternByte = ram[charPatternTable + (name << 3) + lineOffset];
-                        if (pixelOffset < 6) {
-                            color = (patternByte & (0x80 >> pixelOffset)) !== 0 ? fgColor : bgColor;
-                        } else {
-                            color = bgColor;
-                        }
-                        break;
-                }
-                rgbColor = palette[color];
-                imageDataData[imgDataAddr++] = rgbColor[0]; // R
-                imageDataData[imgDataAddr++] = rgbColor[1]; // G
-                imageDataData[imgDataAddr++] = rgbColor[2]; // B
-                imageDataData[imgDataAddr++] = 255; // Alpha
-                if (gap && pixelOffset === 7) {
-                    imgDataAddr += 4;
-                }
-            }
-            if (gap && lineOffset === 7) {
-                imgDataAddr += width * 4;
-            }
-        }
-        canvasContext.putImageData(imageData, 0, 0);
+        drawTilePatternImage(canvas, this.getDebugView(), section, gap);
     }
 
     drawSpritePatternImage(canvas: HTMLCanvasElement, gap: boolean) {
-        const
-            baseWidth = 256,
-            width = canvas.width = baseWidth + (gap ? 16 : 0),
-            baseHeight = 64,
-            height = canvas.height = baseHeight + (gap ? 4 : 0),
-            canvasContext = canvas.getContext("2d"),
-            ram = this.ram,
-            spritePatternTable = this.spritePatternTable,
-            spriteAttributeTable = this.spriteAttributeTable,
-            spriteColorMode = this.spriteColorMode,
-            spritePaletteSelect = this.spritePaletteSelect,
-            spritePlaneOffset = this.spritePlaneOffset,
-            drawHeight = this.drawHeight - (this.realSpriteYCoord ? 0 : 1),
-            maxSpriteAttrAddr = (this.maxSprites << 2),
-            row30: boolean = this.row30Enabled,
-            palette = this.palette,
-            patternColorMap: {[key: number]: {paletteBaseIndex: number, baseColor: number}} = this.spritePatternColorMap;
-        if (!canvasContext) {
-            return;
-        }
-        const
-            imageData = canvasContext.createImageData(width, height),
-            imageDataData = imageData.data;
-        let
-            pattern: number,
-            patternAddr: number,
-            patternByte: number,
-            patternByte1: number,
-            patternByte2: number,
-            rowPatternOffset: number,
-            lineOffset: number,
-            pixelOffset: number,
-            bit: number,
-            bitShift: number,
-            baseColor: number,
-            paletteBaseIndex: number,
-            color: number,
-            pixelOn: boolean,
-            colorMapEntry: {paletteBaseIndex: number, baseColor: number},
-            rgbColor: number[],
-            imgDataAddr = 0;
-        for (let i = 0; (row30 || ram[spriteAttributeTable + i] !== 0xd0) && i < maxSpriteAttrAddr; i += 4) {
-            if (ram[spriteAttributeTable + i] < drawHeight) {
-                baseColor = ram[spriteAttributeTable + i + 3] & 0x0f;
-                paletteBaseIndex = 0;
-                switch (spriteColorMode) {
-                    case F18A.COLOR_MODE_NORMAL:
-                        paletteBaseIndex = spritePaletteSelect;
-                        break;
-                    case F18A.COLOR_MODE_ECM_1:
-                        paletteBaseIndex = (spritePaletteSelect & 0x20) | (baseColor << 1);
-                        break;
-                    case F18A.COLOR_MODE_ECM_2:
-                        paletteBaseIndex = (baseColor << 2);
-                        break;
-                    case F18A.COLOR_MODE_ECM_3:
-                        paletteBaseIndex = ((baseColor & 0x0e) << 2);
-                        break;
-                }
-                pattern = ram[spriteAttributeTable + i + 2];
-                patternColorMap[pattern] = {paletteBaseIndex: paletteBaseIndex, baseColor: baseColor};
-            }
-        }
-        for (let y = 0; y < baseHeight; y++) {
-            rowPatternOffset = ((y >> 4) << 6) + ((y & 8) >> 3);
-            lineOffset = y & 7;
-            for (let x = 0; x < baseWidth; x++) {
-                pixelOffset = x & 7;
-                bitShift = 7 - pixelOffset;
-                bit = 0x80 >> pixelOffset;
-                pattern = rowPatternOffset + ((x >> 3) << 1);
-                patternAddr = spritePatternTable + (pattern << 3) + lineOffset;
-                patternByte = ram[patternAddr];
-                patternByte1 = ram[(patternAddr + spritePlaneOffset) & 0x3fff];
-                patternByte2 = ram[(patternAddr + (spritePlaneOffset << 1)) & 0x3fff];
-                color = 0;
-                colorMapEntry = patternColorMap[pattern & 0xfc];
-                pixelOn = false;
-                switch (spriteColorMode) {
-                    case F18A.COLOR_MODE_NORMAL:
-                        pixelOn = (patternByte & bit) !== 0;
-                        if (pixelOn && colorMapEntry) {
-                            color = colorMapEntry.baseColor;
-                        }
-                        break;
-                    case F18A.COLOR_MODE_ECM_1:
-                        color = (patternByte & bit) >> bitShift;
-                        break;
-                    case F18A.COLOR_MODE_ECM_2:
-                        color =
-                            ((patternByte & bit) >> bitShift) |
-                            (((patternByte1 & bit) >> bitShift) << 1);
-                        break;
-                    case F18A.COLOR_MODE_ECM_3:
-                        color =
-                            ((patternByte & bit) >> bitShift) |
-                            (((patternByte1 & bit) >> bitShift) << 1) |
-                            (((patternByte2 & bit) >> bitShift) << 2);
-                        break;
-                }
-                if (color || pixelOn) {
-                    if (colorMapEntry) {
-                        rgbColor = palette[color + colorMapEntry.paletteBaseIndex];
-                    } else {
-                        rgbColor = palette[color + spritePaletteSelect];
-                    }
-                } else {
-                   rgbColor = [224, 224, 255];
-                }
-                imageDataData[imgDataAddr++] = rgbColor[0]; // R
-                imageDataData[imgDataAddr++] = rgbColor[1]; // G
-                imageDataData[imgDataAddr++] = rgbColor[2]; // B
-                imageDataData[imgDataAddr++] = 255; // Alpha
-                if (gap && pixelOffset === 7 && (x & 8) === 8) {
-                    imgDataAddr += 4;
-                }
-            }
-            if (gap && lineOffset === 7 && (y & 8) === 8) {
-                imgDataAddr += width * 4;
-            }
-        }
-        canvasContext.putImageData(imageData, 0, 0);
+        drawSpritePatternImage(canvas, this.getDebugView(), gap);
+    }
+
+    private getDebugView(): VDPDebugView {
+        return {
+            ram: this.ram,
+            palette: this.palette,
+            screenMode: this.screenMode,
+            fgColor: this.fgColor,
+            bgColor: this.bgColor,
+            colorTable: this.colorTable,
+            charPatternTable: this.charPatternTable,
+            colorTableMask: this.colorTableMask,
+            patternTableMask: this.patternTableMask,
+            tileColorMode: this.tileColorMode,
+            tilePaletteSelect1: this.tilePaletteSelect1,
+            tilePlaneOffset: this.tilePlaneOffset,
+            spritePatternTable: this.spritePatternTable,
+            spriteAttributeTable: this.spriteAttributeTable,
+            spriteColorMode: this.spriteColorMode,
+            spritePaletteSelect: this.spritePaletteSelect,
+            spritePlaneOffset: this.spritePlaneOffset,
+            maxSprites: this.maxSprites,
+            realSpriteYCoord: this.realSpriteYCoord,
+            row30Enabled: this.row30Enabled,
+            drawHeight: this.drawHeight,
+            spritePatternColorMap: this.spritePatternColorMap
+        };
     }
 
     getState(): any {

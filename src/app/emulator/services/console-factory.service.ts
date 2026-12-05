@@ -20,7 +20,8 @@ export class ConsoleFactoryService {
   ) { }
 
   create(document: HTMLDocument, canvas: HTMLCanvasElement, diskImages: DiskImage[], onBreakpoint: () => void): Console {
-     const ti994A = new TI994A(document, canvas, diskImages, this.settingsService.getSettings(), this.databaseService, this.wasmService, onBreakpoint);
+     const ti994A = new TI994A(document, canvas, diskImages, this.settingsService.getSettings(), this.databaseService, this.wasmService, onBreakpoint,
+         (base) => this.settingsService.pico9918BaseConfigured(base));
      ti994A.reset(false);
      return ti994A;
   }

@@ -87,6 +87,10 @@ export class EventDispatcherService {
         this.sendAsyncEvent(ConsoleEventType.SETTINGS_RESTORED, null);
     }
 
+    settingsChanged() {
+        this.sendAsyncEvent(ConsoleEventType.SETTINGS_CHANGED, null);
+    }
+
     stateRestored() {
         this.sendAsyncEvent(ConsoleEventType.STATE_RESTORED, null);
     }

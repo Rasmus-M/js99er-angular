@@ -27,6 +27,8 @@ Run `ng serve` for a dev server. Navigate to `http://localhost:4200/`. The app w
 
 Run `ng build` to build the project. The build artifacts will be stored in the `dist/` directory. Use the `--configuration production` flag for a production build.
 
+The pico9918-core video engine is built from the [pico9918-core](https://github.com/visrealm/pico9918-core) submodule into `src/assets/wasm/pico9918.wasm`, which is committed. To rebuild it, e.g. after updating the submodule, run `npm run build:pico9918`. This needs Python 3, and downloads the C toolchain (wasi-sdk, CMake and Ninja) into `node_modules/.cache/pico9918` the first time.
+
 ## Embedding into a website
 
 First build the project. Then edit the dist/index.html file and insert a config attribute into the js99er element, e.g.:
@@ -48,7 +50,9 @@ The settings object may contain the following properties, shown here with the de
     "enableSIDMaster": false,       // SID Master 99 sound card
     "enableSpeech": true,
     "ram": "32K",                   // "NONE" | "32K" | "SAMS1M" | "SAMS4M" | "SAMS16M"
-    "vdp": "TMS9918A",              // "TMS9918A" | "F18A" | "PICO9918"  | "V9938"
+    "vdpEngine": "JS99ER",          // "JS99ER" | "PICO9918CORE"
+    "vdp": "TMS9918A",              // "TMS9918A" | "F18A" | "PICO9918" | "V9938" (JS99ER), "TMS9918" | "TMS9918A" | "F18A" | "PICO9918" | "PICO9918PRO" (PICO9918CORE)
+    "pico9918Base": "TMS9918A",     // "TMS9918A" | "V9938" (PICO9918CORE PICO9918 and PICO9918PRO)
     "enablePCKeyboard": false,
     "enableMapArrowKeys": false,
     "enableGoogleDrive": false,
