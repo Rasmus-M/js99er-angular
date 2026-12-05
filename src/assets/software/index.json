@@ -305,7 +305,29 @@
                     "url": "software/galaxian8.bin"
                 }
             ]
-        },        {
+        },
+        {
+            "type": "SUBMENU",
+            "name": "My AI-assisted ports",
+            "items": [
+                {
+                    "type": "ITEM",
+                    "name": "Elite",
+                    "url": "software/elite.rpk"
+                },
+                {
+                    "type": "ITEM",
+                    "name": "Bard's Tale",
+                    "url": "software/bardstale.rpk"
+                },
+                {
+                    "type": "ITEM",
+                    "name": "Uridium",
+                    "url": "software/uridium.rpk"
+                }
+            ]
+        },
+        {
             "type": "DIVIDER"
         },
         {
