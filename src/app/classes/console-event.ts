@@ -15,6 +15,7 @@ export enum ConsoleEventType {
     TAPE_PLAYING = "Tape playing",
     TAPE_REWOUND = "Tape rewound",
     SETTINGS_RESTORED = "Settings restored",
+    SETTINGS_CHANGED = "Settings changed",
     STATE_RESTORED = "State restored",
     RECORDING_STARTED = "Recording started",
     RECORDING_STOPPED = "Recording stopped",

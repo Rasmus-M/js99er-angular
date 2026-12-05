@@ -8,6 +8,7 @@ import {Memory} from './memory';
 import {TMS9900} from './tms9900';
 import {Log} from '../../classes/log';
 import {F18A} from './f18a';
+import {PICO9918Core} from './pico9918-core';
 import {GoogleDrive} from './google-drive';
 import {VDP} from '../interfaces/vdp';
 import {CPU} from '../interfaces/cpu';
@@ -15,7 +16,7 @@ import {TMS9918A} from './tms9918a';
 import {F18AGPU} from './f18a-gpu';
 import {System} from './system';
 import {Software} from '../../classes/software';
-import {Settings} from '../../classes/settings';
+import {PICO9918Base, Settings} from '../../classes/settings';
 import {PSG} from '../interfaces/psg';
 import {Speech} from '../interfaces/speech';
 import {DiskDrive} from './disk-drive';
@@ -50,6 +51,7 @@ export class TI994A implements Console, Stateful {
     private databaseService: DatabaseService;
     private wasmService: WasmService;
     private onBreakpoint: () => void;
+    private onPICO9918BaseConfigured: (base: PICO9918Base) => void;
 
     private memory: Memory;
     private cpu: CPU;
@@ -91,7 +93,8 @@ export class TI994A implements Console, Stateful {
         settings: Settings,
         databaseService: DatabaseService,
         wasmService: WasmService,
-        onBreakpoint: () => void
+        onBreakpoint: () => void,
+        onPICO9918BaseConfigured: (base: PICO9918Base) => void
     ) {
         this.document = document;
         this.canvas = canvas;
@@ -100,6 +103,7 @@ export class TI994A implements Console, Stateful {
         this.wasmService = wasmService;
         this.cyclesSubject = new Subject<number>();
         this.onBreakpoint = onBreakpoint;
+        this.onPICO9918BaseConfigured = onPICO9918BaseConfigured;
         this.log = Log.getLog();
 
         this.assemble(diskImages);
@@ -191,6 +195,13 @@ export class TI994A implements Console, Stateful {
     }
 
     public setVDP() {
+        if (this.settings.getVDPEngine() === 'PICO9918CORE') {
+            this.vdp = new PICO9918Core(
+                this.canvas, this, this.wasmService, this.settings.getVDP(),
+                this.settings.getPICO9918Base(), this.onPICO9918BaseConfigured
+            );
+            return;
+        }
         switch (this.settings.getVDP()) {
             case 'TMS9918A':
                 this.vdp = new TMS9918A(this.canvas, this, this.wasmService);

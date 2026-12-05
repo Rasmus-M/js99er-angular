@@ -17,14 +17,41 @@ export enum Setting {
     DISK,
     PCODE,
     RAM_DISK,
-    SID_MASTER
+    SID_MASTER,
+    VDP_ENGINE,
+    PICO9918_BASE
 }
 
 export type PSGType = 'STANDARD' | 'FORTI';
 
 export type RAMType = 'NONE' | '32K' | 'SAMS1M' | 'SAMS4M' | 'SAMS16M';
 
-export type VDPType = 'TMS9918A' | 'F18A' | 'PICO9918' | 'V9938';
+export type VDPEngine = 'JS99ER' | 'PICO9918CORE';
+
+export type VDPType = 'TMS9918' | 'TMS9918A' | 'F18A' | 'PICO9918' | 'PICO9918PRO' | 'V9938';
+
+export type PICO9918Base = 'TMS9918A' | 'V9938';
+
+const ENGINE_VDP_TYPES: Record<VDPEngine, VDPType[]> = {
+    JS99ER: ['TMS9918A', 'F18A', 'PICO9918', 'V9938'],
+    PICO9918CORE: ['TMS9918', 'TMS9918A', 'F18A', 'PICO9918', 'PICO9918PRO']
+};
+
+// The VDP to use when the engine can't emulate the selected one
+const ENGINE_VDP_FALLBACK: Partial<Record<VDPType, VDPType>> = {
+    TMS9918: 'TMS9918A',
+    PICO9918PRO: 'PICO9918',
+    V9938: 'TMS9918A'
+};
+
+export function supportedVDP(engine: VDPEngine, vdp: VDPType): VDPType {
+    return ENGINE_VDP_TYPES[engine].includes(vdp) ? vdp : ENGINE_VDP_FALLBACK[vdp] || 'TMS9918A';
+}
+
+// The base VDP is a setting of the PICO9918 itself, which only pico9918-core emulates
+export function hasPICO9918Options(engine: VDPEngine, vdp: VDPType): boolean {
+    return engine === 'PICO9918CORE' && (vdp === 'PICO9918' || vdp === 'PICO9918PRO');
+}
 
 export type TIPIType = 'NONE' | 'MOUSE' | 'FULL';
 
@@ -39,6 +66,8 @@ export class Settings {
     private enableSpeech: boolean;
     private ram: RAMType;
     private vdp: VDPType;
+    private vdpEngine: VDPEngine;
+    private pico9918Base: PICO9918Base;
     private enablePCKeyboard: boolean;
     private enableMapArrowKeys: boolean;
     private enableGoogleDrive: boolean;
@@ -60,6 +89,8 @@ export class Settings {
         this.enableSpeech = true;
         this.ram = '32K';
         this.vdp = 'TMS9918A';
+        this.vdpEngine = 'JS99ER';
+        this.pico9918Base = 'TMS9918A';
         this.enablePCKeyboard = false;
         this.enableMapArrowKeys = false;
         this.enableGoogleDrive = false;
@@ -114,6 +145,22 @@ export class Settings {
 
     setVDP(vdp: VDPType) {
         this.vdp = vdp;
+    }
+
+    getVDPEngine(): VDPEngine {
+        return this.vdpEngine;
+    }
+
+    setVDPEngine(engine: VDPEngine) {
+        this.vdpEngine = engine;
+    }
+
+    getPICO9918Base(): PICO9918Base {
+        return this.pico9918Base;
+    }
+
+    setPICO9918Base(base: PICO9918Base) {
+        this.pico9918Base = base;
     }
 
     isPCKeyboardEnabled(): boolean {
@@ -244,6 +291,12 @@ export class Settings {
         if (otherSettings.vdp !== undefined) {
             this.vdp = otherSettings.vdp;
         }
+        if (otherSettings.vdpEngine !== undefined) {
+            this.vdpEngine = otherSettings.vdpEngine;
+        }
+        if (otherSettings.pico9918Base !== undefined) {
+            this.pico9918Base = otherSettings.pico9918Base;
+        }
         if (otherSettings.enablePCKeyboard !== undefined) {
             this.enablePCKeyboard = otherSettings.enablePCKeyboard;
         }
@@ -286,5 +339,6 @@ export class Settings {
         if (otherSettings.enableSIDMaster !== undefined) {
             this.enableSIDMaster = otherSettings.enableSIDMaster;
         }
+        this.vdp = supportedVDP(this.vdpEngine, this.vdp);
     }
 }

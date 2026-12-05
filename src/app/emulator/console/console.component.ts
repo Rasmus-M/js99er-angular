@@ -214,8 +214,10 @@ export class ConsoleComponent implements OnInit, AfterViewInit, OnDestroy {
                         resetRequired = true;
                         break;
                     case Setting.VDP:
+                    case Setting.VDP_ENGINE:
+                    case Setting.PICO9918_BASE:
                         this.ti994A.setVDP();
-                        this.canvasStretchX = value === 'V9938';
+                        this.canvasStretchX = this.settingsService.getVDP() === 'V9938';
                         resetRequired = true;
                         break;
                     case Setting.PC_KEYBOARD:

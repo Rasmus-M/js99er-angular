@@ -10,10 +10,12 @@
     "test:gigacart": "node tools/gigacart-test.cjs",
     "test:sidmaster": "node tools/sid-master-test.cjs",
     "test:speech": "node tools/speech-test.cjs",
+    "test:pico9918": "node tools/pico9918-test.cjs",
     "lint": "ng lint",
     "e2e": "ng e2e",
     "asbuild:debug": "asc assembly/index.ts --target debug --importMemory --memoryBase 98304 --runtime stub",
-    "asbuild:release": "asc assembly/index.ts --target release --importMemory --memoryBase 98304 --runtime stub"
+    "asbuild:release": "asc assembly/index.ts --target release --importMemory --memoryBase 98304 --runtime stub",
+    "build:pico9918": "node tools/build-pico9918.cjs"
   },
   "private": true,
   "dependencies": {

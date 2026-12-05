@@ -1,14 +1,39 @@
 <div class="options">
   <mat-form-field class="dropdown-setting">
-    <mat-label>Video (VDP)</mat-label>
-    <mat-select [(ngModel)]="vdp" (ngModelChange)="onVDPChanged($event)">
-      <mat-option [value]="'TMS9918A'">TMS9918A</mat-option>
-      <mat-option [value]="'F18A'">F18A</mat-option>
-      <mat-option [value]="'PICO9918'">PICO9918</mat-option>
-      <mat-option [value]="'V9938'">V9938</mat-option>
+    <mat-label>Video engine</mat-label>
+    <mat-select [(ngModel)]="vdpEngine" (ngModelChange)="onVDPEngineChanged($event)">
+      <mat-option [value]="'JS99ER'">JS99'er</mat-option>
+      <mat-option [value]="'PICO9918CORE'">pico9918-core</mat-option>
     </mat-select>
   </mat-form-field>
   <br>
+  <mat-form-field class="dropdown-setting">
+    <mat-label>Video (VDP)</mat-label>
+    <mat-select [(ngModel)]="vdp" (ngModelChange)="onVDPChanged($event)">
+      @if (vdpEngine() === 'PICO9918CORE') {
+        <mat-option [value]="'TMS9918'">TMS9918</mat-option>
+      }
+      <mat-option [value]="'TMS9918A'">TMS9918A</mat-option>
+      <mat-option [value]="'F18A'">F18A</mat-option>
+      <mat-option [value]="'PICO9918'">PICO9918</mat-option>
+      @if (vdpEngine() === 'PICO9918CORE') {
+        <mat-option [value]="'PICO9918PRO'">PICO9918 PRO</mat-option>
+      } @else {
+        <mat-option [value]="'V9938'">V9938</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+  <br>
+  @if (pico9918Options()) {
+    <mat-form-field class="dropdown-setting">
+      <mat-label>PICO9918 base VDP</mat-label>
+      <mat-select [(ngModel)]="pico9918Base" (ngModelChange)="onPICO9918BaseChanged($event)">
+        <mat-option [value]="'TMS9918A'">TMS9918A</mat-option>
+        <mat-option [value]="'V9938'">V9938</mat-option>
+      </mat-select>
+    </mat-form-field>
+    <br>
+  }
     <mat-form-field class="dropdown-setting">
       <mat-label>RAM expansion</mat-label>
       <mat-select [(ngModel)]="ram" (ngModelChange)="onRAMExpansionChanged($event)">
