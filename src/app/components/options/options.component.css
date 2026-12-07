@@ -12,3 +12,22 @@
     margin-left: 16px;
     margin-bottom: 8px;
 }
+
+.settings-group {
+    margin-left: 16px;
+    margin-bottom: 22px;
+    padding-left: 8px;
+    border-left: 2px solid rgba(128, 128, 128, 0.4);
+}
+
+.settings-group .dropdown-setting {
+    margin-left: 0;
+    width: 244px;
+}
+
+.settings-group-title {
+    font-family: var(--mat-form-field-container-text-font, Roboto, sans-serif);
+    margin-bottom: 8px;
+    font-size: 0.9em;
+    opacity: 0.7;
+}

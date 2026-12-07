@@ -4,7 +4,7 @@ import {Console} from '../interfaces/console';
 import {CRU} from './cru';
 import {WasmService} from '../../services/wasm.service';
 import {MemoryView} from '../../classes/memory-view';
-import {PICO9918Base, VDPType} from '../../classes/settings';
+import {PICO9918Base, PICO9918Model, PICO9918Options, VDPType} from '../../classes/settings';
 import {Log} from '../../classes/log';
 import {Util} from '../../classes/util';
 import {PICO9918ConfigStore} from './pico9918-config-store';
@@ -17,7 +17,7 @@ import {
     drawPaletteImage, drawTilePatternImage, drawSpritePatternImage
 } from './vdp-debug-views';
 
-// TMS9918, TMS9918A, F18A and PICO9918 emulated by pico9918-core (https://github.com/visrealm/pico9918-core), built to pico9918.wasm
+// The PICO9918 (classic and PRO) emulated by pico9918-core (https://github.com/visrealm/pico9918-core), built to pico9918.wasm
 export class PICO9918Core implements VDP {
 
     static WIDTH = 640;
@@ -27,24 +27,17 @@ export class PICO9918Core implements VDP {
     static STATE_VERSION = 1;
 
     // pico9918_chip_t
-    static CHIPS: {[vdp: string]: number} = {
-        TMS9918: 0,
-        TMS9918A: 1,
-        F18A: 2,
+    static CHIPS: Record<PICO9918Model, number> = {
         PICO9918: 3,
         PICO9918PRO: 4
     };
 
-    static GPU_INSTRUCTIONS_PER_SECOND: {[vdp: string]: number} = {
-        F18A: 8500000,
+    static GPU_INSTRUCTIONS_PER_SECOND: Record<PICO9918Model, number> = {
         PICO9918: 7000000,
         PICO9918PRO: 10000000
     };
 
-    static NAMES: {[vdp: string]: string} = {
-        TMS9918: "TMS9918",
-        TMS9918A: "TMS9918A",
-        F18A: "F18A",
+    static NAMES: Record<PICO9918Model, string> = {
         PICO9918: "PICO9918",
         PICO9918PRO: "PICO9918 PRO"
     };
@@ -65,7 +58,7 @@ export class PICO9918Core implements VDP {
     private canvasContext: CanvasRenderingContext2D;
     private console: Console;
     private wasmService: WasmService;
-    private type: VDPType;
+    private model: PICO9918Model;
     private base: PICO9918Base;
     private onBaseConfigured: (base: PICO9918Base) => void;
 
@@ -73,7 +66,7 @@ export class PICO9918Core implements VDP {
     private cru: CRU;
     private ram: Uint8Array;
     private imageData: ImageData;
-    private gpu: CPU | undefined;
+    private gpu: CPU;
     private configStore: PICO9918ConfigStore | null;
     private flash: PICO9918Flash | null;
     private spritePatternColorMap: SpritePatternColorMap;
@@ -81,21 +74,21 @@ export class PICO9918Core implements VDP {
     private vdpLog: PICO9918CoreLog;
     private log = Log.getLog();
 
-    constructor(canvas: HTMLCanvasElement, console: Console, wasmService: WasmService, type: VDPType, base: PICO9918Base, onBaseConfigured: (base: PICO9918Base) => void) {
+    constructor(canvas: HTMLCanvasElement, console: Console, wasmService: WasmService, options: PICO9918Options, onBaseConfigured: (base: PICO9918Base) => void) {
         this.canvas = canvas;
         this.canvasContext = canvas.getContext('2d') as CanvasRenderingContext2D;
         this.console = console;
         this.wasmService = wasmService;
-        this.type = type;
-        this.base = base;
+        this.model = options.model;
+        this.base = options.base;
         this.onBaseConfigured = onBaseConfigured;
         this.configStore = null;
         this.flash = null;
-        this.log.info(PICO9918Core.NAMES[type] + " emulation enabled (pico9918-core)");
+        this.log.info(PICO9918Core.NAMES[this.model] + " emulation enabled (pico9918-core)");
     }
 
     getType(): VDPType {
-        return this.type;
+        return 'PICO9918';
     }
 
     reset() {
@@ -111,13 +104,12 @@ export class PICO9918Core implements VDP {
             gpuTriggered: (pc: number) => this.vdpLog.gpuTriggered(pc)
         });
 
-        this.p9.p9_set_chip(PICO9918Core.CHIPS[this.type], 0);
+        this.p9.p9_set_chip(PICO9918Core.CHIPS[this.model], 0);
         this.setInterrupt(this.p9.p9_init());
-        this.vdpLog = new PICO9918CoreLog(PICO9918Core.NAMES[this.type]);
+        this.vdpLog = new PICO9918CoreLog(PICO9918Core.NAMES[this.model]);
         this.vdpLog.reset(this.p9.pico9918_display_mode());
-        this.log.info(PICO9918Core.NAMES[this.type] + " reset");
-        const gpuInstructionsPerSecond = PICO9918Core.GPU_INSTRUCTIONS_PER_SECOND[this.type];
-        this.gpu = gpuInstructionsPerSecond ? new PICO9918CoreGPU(this.p9, (level) => this.setInterrupt(level), gpuInstructionsPerSecond) : undefined;
+        this.log.info(PICO9918Core.NAMES[this.model] + " reset");
+        this.gpu = new PICO9918CoreGPU(this.p9, (level) => this.setInterrupt(level), PICO9918Core.GPU_INSTRUCTIONS_PER_SECOND[this.model]);
 
         const buffer = this.wasmService.getPICO9918MemoryBuffer();
         this.viewRAM();
@@ -125,27 +117,20 @@ export class PICO9918Core implements VDP {
         this.canvas.width = PICO9918Core.WIDTH;
         this.canvas.height = PICO9918Core.HEIGHT;
 
-        if (this.isPICO9918()) {
-            const pro = this.type === 'PICO9918PRO';
-            this.configStore = new PICO9918ConfigStore(pro);
-            this.p9.p9_set_board_revision(pro ? 0x20 : 0x10);
-            this.p9.p9_set_base(this.isV9938() ? 1 : 0);
-            this.loadConfig();
-            if (this.flash) {
-                this.flash.reset();
-            } else {
-                this.flash = new PICO9918Flash();
-            }
+        const pro = this.model === 'PICO9918PRO';
+        this.configStore = new PICO9918ConfigStore(pro);
+        this.p9.p9_set_board_revision(pro ? 0x20 : 0x10);
+        this.p9.p9_set_base(this.isV9938() ? 1 : 0);
+        this.loadConfig();
+        if (this.flash) {
+            this.flash.reset();
+        } else {
+            this.flash = new PICO9918Flash();
         }
     }
 
-    // Only a PICO9918 has the config, the flash, and the base VDP setting
-    private isPICO9918(): boolean {
-        return this.type === 'PICO9918' || this.type === 'PICO9918PRO';
-    }
-
     private isV9938(): boolean {
-        return this.isPICO9918() && this.base === 'V9938';
+        return this.base === 'V9938';
     }
 
     private isUnlocked(): boolean {
@@ -438,7 +423,7 @@ export class PICO9918Core implements VDP {
     getState(): any {
         return {
             version: PICO9918Core.STATE_VERSION,
-            type: this.type,
+            type: this.model,
             base: this.isV9938() ? 'V9938' : 'TMS9918A',
             wasm: Uint8Array.from(this.getWasmState()),
             gpu: this.gpu ? this.gpu.getState() : null
@@ -448,7 +433,7 @@ export class PICO9918Core implements VDP {
     restoreState(state: any) {
         const wasm = this.getWasmState();
         const base = this.isV9938() ? 'V9938' : 'TMS9918A';
-        if (state.version !== PICO9918Core.STATE_VERSION || state.type !== this.type || state.base !== base || state.wasm.length !== wasm.length) {
+        if (state.version !== PICO9918Core.STATE_VERSION || state.type !== this.model || state.base !== base || state.wasm.length !== wasm.length) {
             this.log.warn("Ignoring a pico9918-core state saved by a different VDP or build");
             return;
         }

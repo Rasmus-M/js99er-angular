@@ -195,20 +195,17 @@ export class TI994A implements Console, Stateful {
     }
 
     public setVDP() {
-        if (this.settings.getVDPEngine() === 'PICO9918CORE') {
-            this.vdp = new PICO9918Core(
-                this.canvas, this, this.wasmService, this.settings.getVDP(),
-                this.settings.getPICO9918Base(), this.onPICO9918BaseConfigured
-            );
-            return;
-        }
         switch (this.settings.getVDP()) {
             case 'TMS9918A':
                 this.vdp = new TMS9918A(this.canvas, this, this.wasmService);
                 break;
             case 'F18A':
-            case 'PICO9918':
                 this.vdp = new F18A(this.canvas, this, this.wasmService, this.settings.getVDP());
+                break;
+            case 'PICO9918':
+                this.vdp = new PICO9918Core(
+                    this.canvas, this, this.wasmService, this.settings.getPICO9918Options(), this.onPICO9918BaseConfigured
+                );
                 break;
             case 'V9938':
                 this.vdp = new V9938(this.canvas, this);

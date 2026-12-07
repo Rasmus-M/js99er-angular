@@ -1,8 +1,8 @@
-import {Component, OnInit, signal, computed, inject} from '@angular/core';
+import {Component, OnInit, signal, inject} from '@angular/core';
 import {SettingsService} from '../../services/settings.service';
 import {ConsoleEvent, ConsoleEventType} from '../../classes/console-event';
 import {CommandDispatcherService} from "../../services/command-dispatcher.service";
-import {RAMType, PSGType, TIPIType, VDPType, VDPEngine, PICO9918Base, DiskType, RAMDiskType, hasPICO9918Options} from "../../classes/settings";
+import {RAMType, PSGType, TIPIType, VDPType, PICO9918Model, PICO9918Base, DiskType, RAMDiskType} from "../../classes/settings";
 import {EventDispatcherService} from "../../services/event-dispatcher.service";
 
 @Component({
@@ -17,10 +17,8 @@ export class OptionsComponent implements OnInit {
     private commandDispatcherService = inject(CommandDispatcherService);
     private eventDispatcherService = inject(EventDispatcherService);
 
-    vdpEngine = signal(this.settingsService.getVDPEngine());
     vdp = signal(this.settingsService.getVDP());
-    pico9918Base = signal(this.settingsService.getPICO9918Base());
-    pico9918Options = computed(() => hasPICO9918Options(this.vdpEngine(), this.vdp()));
+    pico9918 = signal(this.settingsService.getPICO9918Options());
     ram = signal(this.settingsService.getRAM());
     tipi = signal(this.settingsService.getTIPI());
     psg = signal(this.settingsService.getPSG());
@@ -47,9 +45,8 @@ export class OptionsComponent implements OnInit {
     }
 
     readSettings() {
-        this.vdpEngine.set(this.settingsService.getVDPEngine());
         this.vdp.set(this.settingsService.getVDP());
-        this.pico9918Base.set(this.settingsService.getPICO9918Base());
+        this.pico9918.set(this.settingsService.getPICO9918Options());
         this.ram.set(this.settingsService.getRAM());
         this.tipi.set(this.settingsService.getTIPI());
         this.psg.set(this.settingsService.getPSG());
@@ -139,17 +136,18 @@ export class OptionsComponent implements OnInit {
         this.commandDispatcherService.startKeyboard();
     }
 
-    onVDPEngineChanged(value: VDPEngine) {
-        this.settingsService.setVDPEngine(value);
-        this.vdp.set(this.settingsService.getVDP());
-    }
-
     onVDPChanged(value: VDPType) {
         this.settingsService.setVDP(value);
     }
 
-    onPICO9918BaseChanged(value: PICO9918Base) {
-        this.settingsService.setPICO9918Base(value);
+    onPICO9918ModelChanged(model: PICO9918Model) {
+        this.settingsService.setPICO9918Options({model});
+        this.pico9918.set(this.settingsService.getPICO9918Options());
+    }
+
+    onPICO9918BaseChanged(base: PICO9918Base) {
+        this.settingsService.setPICO9918Options({base});
+        this.pico9918.set(this.settingsService.getPICO9918Options());
     }
 
     onRAMExpansionChanged(value: RAMType) {
