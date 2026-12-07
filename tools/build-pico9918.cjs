@@ -79,6 +79,18 @@ function run(command, args, options = {}) {
     execFileSync(command, args, {stdio: 'inherit', ...options});
 }
 
+// clang runs wasm-opt after an optimised link if it finds one on the PATH. npm run puts
+// node_modules/.bin there, whose wasm-opt (binaryen, from AssemblyScript) is a shim clang
+// can't execute on Windows, so it's taken off the PATH to build the same way everywhere.
+function envWithoutNodeBin() {
+    const env = {...process.env};
+    const key = Object.keys(env).find(name => name.toUpperCase() === 'PATH') || 'PATH';
+    env[key] = (env[key] || '').split(path.delimiter)
+        .filter(dir => path.basename(dir) !== '.bin' || path.basename(path.dirname(dir)) !== 'node_modules')
+        .join(path.delimiter);
+    return env;
+}
+
 function findPython() {
     const candidates = process.platform === 'win32' ?
         [['py', '-3'], ['python'], ['python3']] :
@@ -173,6 +185,8 @@ async function main() {
         '-S', core,
         '-B', build,
         '-G', 'Ninja',
+        // The stage is a cache variable, so a build directory would keep the one it was first configured with
+        '-UPICO9918_PRERELEASE',
         '-DCMAKE_MAKE_PROGRAM=' + ninja,
         '-DCMAKE_TOOLCHAIN_FILE=' + path.join(wasiSdk, 'share', 'cmake', 'wasi-sdk-p1.cmake'),
         '-DWASI_SDK_PREFIX=' + wasiSdk,
@@ -205,7 +219,7 @@ async function main() {
         '-Wl,--strip-all',
         ...wasmExports.map(name => '-Wl,--export=' + name),
         '-o', output
-    ]);
+    ], {env: envWithoutNodeBin()});
 
     // The console provides env functions only, so a WASI import would fail at instantiation
     const imports = WebAssembly.Module.imports(new WebAssembly.Module(fs.readFileSync(output)));
