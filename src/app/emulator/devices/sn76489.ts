@@ -84,6 +84,10 @@ export class SN76489 implements Stateful {
     static PSG_VOLUME = [
         25, 20, 16, 13, 10, 8, 6, 5, 4, 3, 3, 2, 2, 1, 1, 0
     ];
+    /** Tone channels with a period at or below this are inaudible, and are used for playing samples */
+    static MAX_SAMPLE_PERIOD = 6;
+    /** Amplitude of a sample channel by attenuation: 2 dB per step, where 15 is off */
+    static SAMPLE_VOLUME = Array.from({length: 16}, (_, i) => i === 15 ? 0 : Math.pow(10, -i / 10));
     // On the Sega Master System this is 16
     static PERIODIC_NOISE_CYCLE = 15;
 
@@ -264,7 +268,10 @@ export class SN76489 implements Stateful {
             // Generate Sound from Tone Channels
             // ------------------------------------------------------------------------------------
             for (let i = 0; i < 3; i++) {
-                if (this.freqPos[i] !== SN76489.NO_ANTIALIAS) {
+                if (this.isSampleChannel(i)) {
+                    // Played through the audio gate, see getSampleLevel()
+                    this.outputChannel[i] = 0;
+                } else if (this.freqPos[i] !== SN76489.NO_ANTIALIAS) {
                     this.outputChannel[i] = (SN76489.PSG_VOLUME[this.reg[(i << 1) + 1]] * this.freqPos[i]) >> SN76489.SCALE;
                 } else {
                     this.outputChannel[i] = SN76489.PSG_VOLUME[this.reg[(i << 1) + 1]] * this.freqPolarity[i];
@@ -336,7 +343,7 @@ export class SN76489 implements Stateful {
 
                     // In tests on an SMS2, the highest note that gave any audible output was
                     // register value $006, giving frequency 18643Hz (MIDI note A12 -12 cents).
-                    if (tone > 6) {
+                    if (tone > SN76489.MAX_SAMPLE_PERIOD) {
                         // Calculate what fraction of the way through the sample the flip-flop
                         // changes state and render it as that fraction of the way through the transition.
 
@@ -393,7 +400,23 @@ export class SN76489 implements Stateful {
     }
 
     isSample(b: number) {
-        return (b & 0x90) === 0x90 && (b & 0x60) !== 0x60 && this.reg[(b & 0x60) >> 4] <= 6;
+        // Check for attenuation, that it's not the noise channel, and that the frequency is very high
+        return (b & 0x90) === 0x90 && (b & 0x60) !== 0x60 && this.isSampleChannel((b & 0x60) >> 5);
+    }
+
+    private isSampleChannel(channel: number) {
+        return this.reg[channel << 1] <= SN76489.MAX_SAMPLE_PERIOD;
+    }
+
+    /** The sum of the levels of the tone channels that are playing samples, each from 0 to 1. */
+    getSampleLevel(): number {
+        let level = 0;
+        for (let i = 0; i < 3; i++) {
+            if (this.isSampleChannel(i)) {
+                level += SN76489.SAMPLE_VOLUME[this.reg[(i << 1) + 1]];
+            }
+        }
+        return level;
     }
 
     getRegs(): number[] {

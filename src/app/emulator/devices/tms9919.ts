@@ -7,10 +7,14 @@ import {CPU} from "../interfaces/cpu";
 
 export class TMS9919 implements PSG {
 
+    /** Gain of each sample channel, so that two channels at full volume do not clip */
+    private static SAMPLE_GAIN = 0.5;
+
     private sn76489: SN76489;
     private cpu: CPU;
     private tape: Tape;
     private sampleRate: number;
+    private sampleLevel = 0;
     private log: Log;
 
     constructor (cpu: CPU, tape: Tape) {
@@ -33,10 +37,18 @@ export class TMS9919 implements PSG {
 
     writeData(addr: number, b: number) {
         // this.log.info("PSG: " + Util.toHexByte(b));
-        if (this.sn76489.isSample(b)) {
-            this.tape.setAudioGate((15 - (b & 0x0f)) / 16, this.cpu.getCycles());
-        } else {
-            this.sn76489.write(b);
+        this.sn76489.write(b);
+        this.updateAudioGate(this.sn76489.isSample(b));
+    }
+
+    // The sample channels share the audio gate, so it is set to the sum of their levels.
+    // Samples are always written, as the cassette port may have set the gate in between. Other
+    // writes only matter if they change the level, e.g. when a channel goes back to playing a tone.
+    private updateAudioGate(sample: boolean) {
+        const level = this.sn76489.getSampleLevel();
+        if (sample || level !== this.sampleLevel) {
+            this.sampleLevel = level;
+            this.tape.setAudioGate(Math.min(level * TMS9919.SAMPLE_GAIN, 1), this.cpu.getCycles());
         }
     }
 
@@ -45,6 +57,7 @@ export class TMS9919 implements PSG {
         this.sn76489.write(0xBF);
         this.sn76489.write(0xDF);
         this.sn76489.write(0xFF);
+        this.updateAudioGate(false);
     }
 
     setGROMClock(gromClock: number) {
@@ -80,5 +93,7 @@ export class TMS9919 implements PSG {
 
     restoreState(state: any) {
         this.sn76489.restoreState(state.sn76489);
+        // The audio gate is silent after a restore
+        this.sampleLevel = 0;
     }
 }

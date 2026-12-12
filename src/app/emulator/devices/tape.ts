@@ -23,7 +23,14 @@ export class Tape implements Stateful {
         -0.47039, -0.24116, -0.03194, -0.00001
     ];
 
-    private static AUDIO_GATE_BUFFER_LENGTH = 4096;
+    private static CPU_CLOCK = 3000000;
+    private static AUDIO_GATE_BUFFER_LENGTH = 32768;
+    // Buffered audio gate output in seconds: at least this much is aimed for, as the CPU runs a whole
+    // frame at a time, and the oldest samples are dropped above the maximum, e.g. in fast mode
+    private static AUDIO_GATE_MIN_LATENCY = 0.04;
+    private static AUDIO_GATE_MAX_LATENCY = 0.1;
+    // How far the audio gate rate may deviate from real time
+    private static AUDIO_GATE_MAX_RATE_ADJUST = 0.05;
 
     private audioContext: AudioContext;
     private sampleRate: number;
@@ -44,10 +51,17 @@ export class Tape implements Stateful {
     private audioGateBuffer = new Float32Array(Tape.AUDIO_GATE_BUFFER_LENGTH);
     private audioGateBufferStart = 0;
     private audioGateBufferEnd = 0;
-    private lastAudioGateChange = -1;
-    private audioGateSampleRemainder = 0;
+    private lastAudioGateTime = -1;
+    // The output sample being built: how much of it has passed, in units of 1 / CPU_CLOCK, and the
+    // sum of the gate values weighted by how long they lasted
+    private audioGateSampleTime = 0;
+    private audioGateSampleSum = 0;
     private audioGateValue = 0;
     private audioGateOutput = 0;
+    private audioGateFilling = true;
+    private audioGateRate = 1;
+    private audioGateRateIntegral = 0;
+    private audioGateError = 0;
     private zero: number[];
     private one: number[];
 
@@ -158,35 +172,95 @@ export class Tape implements Stateful {
 
     private resetAudioGate() {
         this.audioGateBufferStart = this.audioGateBufferEnd = 0;
-        this.lastAudioGateChange = -1;
-        this.audioGateSampleRemainder = 0;
+        this.lastAudioGateTime = -1;
+        this.audioGateSampleTime = this.audioGateSampleSum = 0;
         this.audioGateValue = this.audioGateOutput = 0;
+        this.audioGateFilling = true;
+        this.audioGateRate = 1;
+        this.audioGateRateIntegral = this.audioGateError = 0;
     }
 
+    /**
+     * Set the audio gate level.
+     * @param value On or off for the cassette audio gate, or a level for samples played by the PSG
+     * @param time CPU cycle time of the change
+     */
     setAudioGate(value: boolean | number, time: number) {
-        if (time < this.lastAudioGateChange) {
+        this.advanceAudioGate(time);
+        this.audioGateValue = typeof value === 'boolean' ? (value ? 0.75 : -0.75) : value;
+    }
+
+    /**
+     * Render the audio gate output up to the given CPU cycle time into the buffer. Called at each
+     * change and at the end of each frame, so the buffer is also kept filled between changes.
+     * Each sample is the average level over its duration, so changes between samples aren't lost.
+     */
+    advanceAudioGate(time: number) {
+        if (time < this.lastAudioGateTime) {
+            // The cycle counter was restored or reset
             this.resetAudioGate();
         }
-        const elapsed = time - this.lastAudioGateChange;
-        if (this.lastAudioGateChange !== -1 && elapsed < 1000) {
-            // CPU timestamps are 3 MHz cycles. Keep fractional output samples:
-            // truncating each 224-cycle write to three samples raises PCM pitch.
-            const scaled = this.audioGateSampleRemainder + elapsed * this.sampleRate;
-            const samples = Math.floor(scaled / 3000000);
-            this.audioGateSampleRemainder = scaled % 3000000;
-            for (let i = 0; i < samples; i++) {
-                this.audioGateBuffer[this.audioGateBufferEnd] = this.audioGateValue;
-                const next = (this.audioGateBufferEnd + 1) % Tape.AUDIO_GATE_BUFFER_LENGTH;
-                if (next === this.audioGateBufferStart) {
-                    this.audioGateBufferStart = (this.audioGateBufferStart + 1) % Tape.AUDIO_GATE_BUFFER_LENGTH;
+        if (this.lastAudioGateTime !== -1) {
+            const maxBuffered = Math.round(this.sampleRate * Tape.AUDIO_GATE_MAX_LATENCY);
+            let remaining = Math.min(
+                (time - this.lastAudioGateTime) * this.sampleRate * this.audioGateRate,
+                (maxBuffered + 1) * Tape.CPU_CLOCK
+            );
+            while (remaining > 0) {
+                const step = Math.min(remaining, Tape.CPU_CLOCK - this.audioGateSampleTime);
+                this.audioGateSampleSum += this.audioGateValue * step;
+                this.audioGateSampleTime += step;
+                remaining -= step;
+                if (this.audioGateSampleTime >= Tape.CPU_CLOCK) {
+                    this.audioGateBuffer[this.audioGateBufferEnd] = this.audioGateSampleSum / Tape.CPU_CLOCK;
+                    this.audioGateBufferEnd = (this.audioGateBufferEnd + 1) % Tape.AUDIO_GATE_BUFFER_LENGTH;
+                    this.audioGateSampleTime = this.audioGateSampleSum = 0;
+                    if (this.getAudioGateBuffered() > maxBuffered) {
+                        this.audioGateBufferStart = (this.audioGateBufferStart + 1) % Tape.AUDIO_GATE_BUFFER_LENGTH;
+                    }
                 }
-                this.audioGateBufferEnd = next;
             }
-        } else {
-            this.audioGateSampleRemainder = 0;
         }
-        this.audioGateValue = typeof value === 'boolean' ? (value ? 0.75 : -0.75) : value;
-        this.lastAudioGateChange = time;
+        this.lastAudioGateTime = time;
+    }
+
+    private getAudioGateBuffered(): number {
+        return (this.audioGateBufferEnd - this.audioGateBufferStart + Tape.AUDIO_GATE_BUFFER_LENGTH) % Tape.AUDIO_GATE_BUFFER_LENGTH;
+    }
+
+    private updateAudioGateBuffer(buffer: Float32Array) {
+        const target = Math.max(buffer.length * 2, Math.round(this.sampleRate * Tape.AUDIO_GATE_MIN_LATENCY));
+        // After running dry, wait for the buffer to fill up, rather than running dry again right away
+        if (this.audioGateFilling && this.getAudioGateBuffered() >= target) {
+            this.audioGateFilling = false;
+            this.audioGateError = 0;
+        }
+        if (!this.audioGateFilling) {
+            this.adjustAudioGateRate(target);
+        }
+        for (let i = 0; i < buffer.length; i++) {
+            if (!this.audioGateFilling) {
+                if (this.audioGateBufferStart !== this.audioGateBufferEnd) {
+                    this.audioGateOutput = this.audioGateBuffer[this.audioGateBufferStart];
+                    this.audioGateBufferStart = (this.audioGateBufferStart + 1) % Tape.AUDIO_GATE_BUFFER_LENGTH;
+                } else {
+                    this.audioGateFilling = true;
+                }
+            }
+            buffer[i] = this.audioGateOutput;
+        }
+    }
+
+    // The emulator doesn't run in lockstep with the audio clock, so the number of samples rendered per
+    // CPU cycle is adjusted to keep the buffer at the target. This is a PI controller, like the one in
+    // SIDMaster. The error is smoothed, because the buffer level jumps with each frame, which would
+    // otherwise be heard as a wobble in pitch.
+    private adjustAudioGateRate(target: number) {
+        const max = Tape.AUDIO_GATE_MAX_RATE_ADJUST;
+        const clamp = (x: number) => Math.max(-max, Math.min(max, x));
+        this.audioGateError += ((target - this.getAudioGateBuffered()) / target - this.audioGateError) * 0.1;
+        this.audioGateRateIntegral = clamp(this.audioGateRateIntegral + this.audioGateError * 0.001);
+        this.audioGateRate = 1 + clamp(this.audioGateError * 0.1 + this.audioGateRateIntegral);
     }
 
     updateSoundBuffer(buffer: Float32Array) {
@@ -209,13 +283,7 @@ export class Tape implements Stateful {
                 }
             }
         }
-        for (let i = 0; i < buffer.length; i++) {
-            if (this.audioGateBufferStart !== this.audioGateBufferEnd) {
-                this.audioGateOutput = this.audioGateBuffer[this.audioGateBufferStart];
-                this.audioGateBufferStart = (this.audioGateBufferStart + 1) % Tape.AUDIO_GATE_BUFFER_LENGTH;
-            }
-            buffer[i] = this.audioGateOutput;
-        }
+        this.updateAudioGateBuffer(buffer);
     }
 
     /*

@@ -410,6 +410,7 @@ export class TI994A implements Console, Stateful {
         this.fpsFrameCount++;
         this.frameCount++;
         this.vdp.updateCanvas();
+        this.tape.advanceAudioGate(this.cpu.getCycles());
         if (this.sidMaster) {
             this.sidMaster.renderTo(this.cpu.getCycles());
         }
