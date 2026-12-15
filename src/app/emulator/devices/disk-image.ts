@@ -594,7 +594,7 @@ export class DiskImage implements Stateful {
                 let sectorBytesLeft = 256;
                 for (let i = 0; i < recordCount; i++) {
                     data = records[i].getData();
-                    if (sectorBytesLeft <= data.length) {
+                    if (sectorBytesLeft < data.length + 2) {
                         if (sectorBytesLeft > 0) {
                             n = this.writeByte(dskImg, n, 0xFF);
                             sectorBytesLeft--;

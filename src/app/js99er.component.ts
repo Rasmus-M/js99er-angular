@@ -21,8 +21,8 @@ export class Js99erComponent implements OnInit
 {
 
     static readonly TITLE = "JS99'er";
-    static readonly VERSION = "18.1.0";
-    static readonly DATE = "December 12, 2026";
+    static readonly VERSION = "18.1.1";
+    static readonly DATE = "December 15, 2026";
 
     constructor(
         private elm: ElementRef,

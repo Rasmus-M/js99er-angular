@@ -86,7 +86,7 @@ export class DiskFile implements Stateful {
                 let sectorBytesLeft = 256;
                 for (let i = 0; i < this.records.length; i++) {
                     const recordSize = this.records[i].getData().length + 1;
-                    if (sectorBytesLeft >= recordSize) {
+                    if (sectorBytesLeft > recordSize) {
                         sectorBytesLeft -= recordSize;
                     } else {
                         sectors++;
