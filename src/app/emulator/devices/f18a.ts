@@ -867,8 +867,7 @@ export class F18A implements VDP {
                         this.unlocked = true;
                         this.log.info("F18A unlocked");
                     }
-                } else {
-                    this.registers[57] = 0;
+                } else if ((this.registers[57] & 0x1c) !== 0x1c) {
                     this.unlocked = false;
                     this.log.info("F18A locked");
                 }
