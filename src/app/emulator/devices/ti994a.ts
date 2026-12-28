@@ -301,7 +301,10 @@ export class TI994A implements Console, Stateful {
         }
         switch (this.settings.getRAMDisk()) {
             case 'HORIZON':
-                this.ramDisk = new Horizon(this);
+                this.ramDisk = new Horizon(4096, this);
+                break;
+            case 'HORIZON8M':
+                this.ramDisk = new Horizon(8192, this);
                 break;
             case 'NONE':
                 this.ramDisk = null;

@@ -61,7 +61,7 @@ export type TIPIType = 'NONE' | 'MOUSE' | 'FULL';
 
 export type DiskType = 'NONE' | 'TIFDC' | 'MYARC' | 'GENERIC';
 
-export type RAMDiskType = 'NONE' | 'HORIZON';
+export type RAMDiskType = 'NONE' | 'HORIZON' | 'HORIZON8M';
 
 export class Settings {
 

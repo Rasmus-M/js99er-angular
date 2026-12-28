@@ -149,7 +149,7 @@ class ConsoleMock implements Console {
     }
 
     getRAMDisk(): RAMDisk | null {
-        return new Horizon(this);
+        return new Horizon(4096, this);
     }
 
     setRAMDisk(): void {

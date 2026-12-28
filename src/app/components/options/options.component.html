@@ -75,7 +75,8 @@
         <mat-label>RAM disk</mat-label>
         <mat-select [(ngModel)]="ramDisk" (ngModelChange)="onRAMDiskChanged($event)">
           <mat-option [value]="'NONE'">No RAM disk</mat-option>
-          <mat-option [value]="'HORIZON'">Horizon</mat-option>
+          <mat-option [value]="'HORIZON'">Horizon 4M</mat-option>
+          <mat-option [value]="'HORIZON8M'">Horizon 8M</mat-option>
         </mat-select>
       </mat-form-field>
       <br>

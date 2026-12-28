@@ -8,12 +8,12 @@ import {DatabaseService} from "../../services/database.service";
 export class Horizon implements RAMDisk, MemoryMappedCard {
 
     static ID = 'HORIZON';
-    static SIZE = 4096;
 
     private databaseService: DatabaseService;
     private saveTimeoutId?: number;
     private log = Log.getLog();
 
+    private size: number;
     private enabled: boolean;
     private dsrRAM: number[];
     private dsrPage: number;
@@ -21,7 +21,8 @@ export class Horizon implements RAMDisk, MemoryMappedCard {
     private ramPage: number;
     private ramboMode: boolean;
 
-    constructor(console: Console) {
+    constructor(size: number, console: Console) {
+        this.size = size;
         this.databaseService = console.getDatabaseService();
         this.init();
     }
@@ -31,7 +32,7 @@ export class Horizon implements RAMDisk, MemoryMappedCard {
         for (let i = 0; i < 0x4000; i++) {
             this.dsrRAM[i] = 0;
         }
-        this.ram = new Uint8Array(Horizon.SIZE * 1024);
+        this.ram = new Uint8Array(this.size * 1024);
     }
 
     reset() {
@@ -144,7 +145,7 @@ export class Horizon implements RAMDisk, MemoryMappedCard {
                 } else {
                     this.ramPage &= ~mask;
                 }
-                this.ramPage &= (Horizon.SIZE / 2) - 1;
+                this.ramPage &= (this.size / 2) - 1;
                 break;
             case 14:
                 this.dsrPage = value ? 1 : 0;

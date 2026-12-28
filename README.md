@@ -67,7 +67,7 @@ The settings object may contain the following properties, shown here with the de
     "enableH264Codec": false,
     "disk": "GENERIC",              // "NONE" | "TIFDC" | "MYARC" | "GENERIC"
     "enablePCode": false,
-    "ramDisk": "NONE"               // "NONE" | "HORIZON"
+    "ramDisk": "NONE"               // "NONE" | "HORIZON" | "HORIZON8M"
 }
 ```
 
