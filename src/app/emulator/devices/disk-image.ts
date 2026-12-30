@@ -583,7 +583,7 @@ export class DiskImage implements Stateful {
                     recCnt++;
                     if (recCnt === recordPerSector) {
                         sectorNo++;
-                        n = sectorNo * 256;
+                        n = sectorNo * 256 + offset;
                         recCnt = 0;
                     }
                 }
@@ -604,7 +604,7 @@ export class DiskImage implements Stateful {
                             }
                         }
                         sectorNo++;
-                        n = sectorNo * 256;
+                        n = sectorNo * 256 + offset;
                         sectorBytesLeft = 256;
                     }
                     n = this.writeByte(dskImg, n, data.length);
