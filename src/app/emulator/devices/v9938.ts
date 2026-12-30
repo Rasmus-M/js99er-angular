@@ -3895,16 +3895,16 @@ export class V9938 implements VDP {
         switch (this.mode) {
             default:
             case V9938.MODE_GRAPHIC4: // pre_loop; this.VDPpset5(MXD, ADX, DY, this.VDPpoint5(MXS, ASX, SY), LO); post_xxyy(256)
-                lmmm_loop(this.VDPpset5.bind(this), this.VDPpoint5, 256);
+                lmmm_loop(this.VDPpset5.bind(this), this.VDPpoint5.bind(this), 256);
                 break;
             case V9938.MODE_GRAPHIC5: // pre_loop; this.VDPpset6(MXD, ADX, DY, this.VDPpoint6(MXS, ASX, SY), LO); post_xxyy(512)
-                lmmm_loop(this.VDPpset6.bind(this), this.VDPpoint6, 512);
+                lmmm_loop(this.VDPpset6.bind(this), this.VDPpoint6.bind(this), 512);
                 break;
             case V9938.MODE_GRAPHIC6: // pre_loop; this.VDPpset7(MXD, ADX, DY, this.VDPpoint7(MXS, ASX, SY), LO); post_xxyy(512)
-                lmmm_loop(this.VDPpset7.bind(this), this.VDPpoint7, 512);
+                lmmm_loop(this.VDPpset7.bind(this), this.VDPpoint7.bind(this), 512);
                 break;
             case V9938.MODE_GRAPHIC7: // pre_loop; this.VDPpset8(MXD, ADX, DY, this.VDPpoint8(MXS, ASX, SY), LO); post_xxyy(256)
-                lmmm_loop(this.VDPpset8.bind(this), this.VDPpoint8, 256);
+                lmmm_loop(this.VDPpset8.bind(this), this.VDPpoint8.bind(this), 256);
                 break;
         }
 
